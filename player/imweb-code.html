@@ -652,10 +652,10 @@
     audio.preservesPitch = keep; audio.mozPreservesPitch = keep; audio.webkitPreservesPitch = keep;
     audio.defaultPlaybackRate = r; audio.playbackRate = r;
     if (hq) {
-      const now = HQ.ctx.currentTime, block = hqBlock(r), set = { active: true, semitones: -12 * Math.log2(r), tonalityHz: 96000 };
-      if (block !== HQ.block) hqConfigure(block);
-      else set.output = now + HQ.lag;
-      HQ.node.schedule(set);
+      const now = HQ.ctx.currentTime, block = hqBlock(r);
+      const set = { active: true, semitones: -12 * Math.log2(r), tonalityHz: 96000 };
+      if (block !== HQ.cur.block) hqSwitch(block); else set.output = now + HQ.lag;
+      HQ.cur.node.schedule(set);
       hqGains();
     }
   }
@@ -663,20 +663,38 @@
   // ---------- high-quality slow-down ----------
   // The browser's own pitch-keeping sounds choppy. Instead, let the file simply play slower (which lowers the pitch
   // cleanly) and raise the pitch back with Signalsmith Stretch (MIT). If anything is unsupported, the browser's way stays.
-  const HQ = { state: 'idle', tries: 0, ctx: null, node: null, dry: null, wet: null, lag: 0, block: 0 };
-  // Slower playback needs longer analysis blocks to keep low chords clean; faster needs shorter ones to keep attacks sharp.
-  const hqBlock = (r) => r === 1 ? HQ.block || 280 : r <= 0.6 ? 440 : r < 1 ? 280 : 210;
-  async function hqConfigure(block) {
-    HQ.block = block;
-    HQ.node.configure({ blockMs: block, intervalMs: block / 4, splitComputation: true });
-    HQ.lag = await HQ.node.latency();
+  const HQ = { state: 'idle', tries: 0, ctx: null, src: null, dry: null, cur: null, spare: null, lag: 0, switchAt: 0 };
+  // Slower playback needs longer analysis blocks (ms) to keep close-voiced chords clean; faster needs shorter ones to keep attacks sharp.
+  const hqBlock = (r) => r === 1 ? HQ.cur.block || 400 : r <= 0.6 ? 560 : r <= 0.8 ? 400 : r < 1 ? 320 : 230;
+  async function hqEngine(ctx, make) {
+    const node = await within(make(ctx, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }), 8000);
+    const wet = ctx.createGain(); wet.gain.value = 0;
+    node.connect(wet).connect(ctx.destination);
+    return { node, wet, block: 0 };
+  }
+  // A new block length empties an engine, so fill the spare one while the current one plays out what it still holds.
+  function hqSwitch(block) {
+    const old = HQ.cur, next = HQ.spare, now = HQ.ctx.currentTime;
+    HQ.switchAt = old.block ? now + HQ.lag : now;
+    HQ.cur = next; HQ.spare = old;
+    next.block = block;
+    next.node.configure({ blockMs: block, intervalMs: block / 5, splitComputation: true });
+    HQ.src.connect(next.node); next.on = true;
+    HQ.lag = block * 1.2 / 1000;
+    next.node.latency().then((v) => { if (HQ.cur === next && next.block === block) HQ.lag = v; });
+    setTimeout(() => { if (HQ.spare === old && old.on) { old.on = false; HQ.src.disconnect(old.node); old.node.schedule({ active: false }); } }, (HQ.switchAt - now) * 1000 + 150);
   }
   // The engine still holds a moment of sound after the file stops, so silence it on pause (but not in the rest before a loop).
   function hqGains() {
     if (HQ.state !== 'ready') return;
     const now = HQ.ctx.currentTime, slow = S.rate !== 1, stopped = audio.paused && !S.inGap && !audio.ended;
-    HQ.dry.gain.setTargetAtTime(slow ? 0 : 1, now, 0.012);
-    HQ.wet.gain.setTargetAtTime(slow && !stopped ? 0.9 : 0, now, 0.012);
+    const to = (g, v, at) => { g.gain.cancelScheduledValues(now); g.gain.setTargetAtTime(v, at, 0.012); };
+    const at = Math.max(now, HQ.switchAt);
+    to(HQ.dry, slow ? 0 : 1, now);
+    if (!slow || stopped) { to(HQ.cur.wet, 0, now); to(HQ.spare.wet, 0, now); return; }
+    to(HQ.cur.wet, 0.9, at);
+    if (at > now) to(HQ.spare.wet, 0.9, now);
+    HQ.spare.wet.gain.setTargetAtTime(0, at, 0.012);
   }
   const HQ_SRC = 'https://fastly.jsdelivr.net/npm/signalsmith-stretch@1.3.2/SignalsmithStretch.js';
   const HQ_HASH = 'sha384-OybCTCVNHtUz5nglC7YAwYE4kthCyJSsJLJ9L3AEHX67ZRZhYgA5aK142dNgs8cn';
@@ -723,12 +741,12 @@
       await within(Promise.all([running, toned]), 4000);
       const [make, ok] = await within(Promise.all([hqLoad(), hqToneOk(ctx, tone, an)]), 15000);
       if (!ok) { HQ.tries = 9; throw new Error('tone'); }
-      const node = await within(make(ctx, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }), 8000);
+      const cur = await hqEngine(ctx, make), spare = await hqEngine(ctx, make);
       if (ctx.state !== 'running') throw new Error('stopped');
-      const dry = ctx.createGain(), wet = ctx.createGain(), src = ctx.createMediaElementSource(audio);
-      dry.gain.value = 1; wet.gain.value = 0;
-      src.connect(dry).connect(ctx.destination); src.connect(node).connect(wet).connect(ctx.destination);
-      Object.assign(HQ, { state: 'ready', ctx, node, dry, wet });
+      const dry = ctx.createGain(), src = ctx.createMediaElementSource(audio);
+      dry.gain.value = 1;
+      src.connect(dry).connect(ctx.destination);
+      Object.assign(HQ, { state: 'ready', ctx, src, dry, cur, spare });
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
       ctx.addEventListener('statechange', hqWake);
       applyRate();
