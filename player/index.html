@@ -1,0 +1,909 @@
+<title>레슨 플레이어</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one phone-first column — file, waveform, loop, speed, bookmarks — with a floating transport bar pinned to the bottom. */
+:root {
+  --bg: #f1f4f3;
+  --surface: #ffffff;
+  --surface-2: #e8eeec;
+  --line: #d6dedb;
+  --ink: #13201d;
+  --muted: #5a6964;
+  --accent: #0b7366;
+  --accent-ink: #ffffff;
+  --accent-soft: #d3ece8;
+  --wave: #b5c3bf;
+  --loop: #c97c0a;
+  --loop-ink: #ffffff;
+  --loop-fill: rgba(222, 146, 24, 0.20);
+  --loop-fill-off: rgba(120, 130, 128, 0.14);
+  --shadow: 0 8px 28px rgba(19, 32, 29, 0.14);
+  --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c1211; --surface: #141c1a; --surface-2: #1a2422; --line: #263330;
+    --ink: #e5eeeb; --muted: #93a5a0; --accent: #46cbb9; --accent-ink: #062320; --accent-soft: #173a35;
+    --wave: #3b4c48; --loop: #f0ad3c; --loop-ink: #2a1a00;
+    --loop-fill: rgba(240, 173, 60, 0.20); --loop-fill-off: rgba(160, 175, 170, 0.12);
+    --shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c1211; --surface: #141c1a; --surface-2: #1a2422; --line: #263330;
+  --ink: #e5eeeb; --muted: #93a5a0; --accent: #46cbb9; --accent-ink: #062320; --accent-soft: #173a35;
+  --wave: #3b4c48; --loop: #f0ad3c; --loop-ink: #2a1a00;
+  --loop-fill: rgba(240, 173, 60, 0.20); --loop-fill-off: rgba(160, 175, 170, 0.12);
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-tap-highlight-color: transparent;
+}
+.app {
+  max-width: 620px;
+  margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 18px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+button, input, label { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* Header */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand svg { flex: none; }
+.brand h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 42px; padding: 0 16px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--surface);
+  font-weight: 600; font-size: 14px; white-space: nowrap;
+}
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.small { min-height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+
+/* Now playing */
+.now { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fname { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.fmeta { color: var(--muted); font-size: 13px; }
+.resume {
+  align-self: flex-start; margin-top: 8px;
+  border: 1px solid var(--accent); background: var(--accent-soft); color: var(--ink);
+  border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 500;
+}
+
+/* Cards */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.card-head h2 { margin: 0; font-size: 15px; font-weight: 700; }
+.hint { margin: 0; color: var(--muted); font-size: 12.5px; }
+.lbl { color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
+
+/* Waveform */
+.clock { display: flex; align-items: baseline; gap: 8px; }
+.clock #cur { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; }
+.clock .total { color: var(--muted); font-size: 15px; }
+.overview { width: 100%; height: 30px; display: block; border-radius: 6px; background: var(--surface-2); touch-action: pan-y; cursor: pointer; }
+.main-wrap { position: relative; }
+.mainwave { width: 100%; height: 132px; display: block; border-radius: 10px; background: var(--surface-2); touch-action: pan-y; cursor: crosshair; }
+.wstatus {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  background: var(--surface); border: 1px solid var(--line); color: var(--muted);
+  font-size: 12.5px; padding: 4px 10px; border-radius: 999px; pointer-events: none; white-space: nowrap;
+}
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  min-height: 34px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); font-size: 13px; font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+
+/* Loop */
+.ab { display: grid; grid-template-columns: auto 1fr auto auto auto; align-items: center; gap: 8px; }
+.tag {
+  width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+  background: var(--loop); color: var(--loop-ink); font-family: var(--font-mono); font-weight: 600; font-size: 14px;
+}
+.abtime { font-size: 18px; font-weight: 600; }
+.abtime.empty { color: var(--muted); font-weight: 500; }
+.nudge, .setnow {
+  min-height: 38px; min-width: 48px; padding: 0 10px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--surface-2); font-size: 13px; font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.setnow { background: var(--surface); border-color: var(--loop); font-weight: 600; }
+.loopinfo { color: var(--muted); font-size: 13px; }
+.linkbtn { border: 0; background: none; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; font-size: 13px; padding: 6px 2px; margin-left: auto; }
+
+.switch { position: relative; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch .track { width: 46px; height: 28px; border-radius: 999px; background: var(--line); position: relative; transition: background .15s; }
+.switch .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .15s; }
+.switch input:checked + .track { background: var(--loop); }
+.switch input:checked + .track::after { transform: translateX(18px); }
+.switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Speed */
+.rateval { font-size: 22px; font-weight: 600; }
+.raterow { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; }
+.round {
+  width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2);
+  font-size: 20px; line-height: 1; display: grid; place-items: center;
+}
+input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
+
+/* Bookmarks */
+.marks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.marks li { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
+.mtime {
+  min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--accent-soft); font-weight: 600; font-size: 13px;
+}
+.mlabel {
+  min-width: 0; min-height: 36px; padding: 0 10px; border-radius: 8px;
+  border: 1px solid transparent; background: var(--surface-2); font-size: 14px;
+}
+.mlabel:focus { border-color: var(--accent); outline: none; }
+.mdel { width: 36px; height: 36px; border-radius: 8px; border: 0; background: none; color: var(--muted); font-size: 18px; }
+
+/* Transport */
+.transport {
+  position: sticky; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 5;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow);
+  padding: 8px; display: grid; grid-template-columns: 1fr auto auto auto 1fr; align-items: center; gap: 8px;
+}
+.tbtn {
+  height: 48px; min-width: 56px; padding: 0 8px; border-radius: 14px; border: 0; background: var(--surface-2);
+  font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.play {
+  width: 60px; height: 60px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink);
+  display: grid; place-items: center;
+}
+.side { height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-size: 12.5px; font-weight: 600; padding: 0 8px; white-space: nowrap; }
+.side.left { justify-self: start; }
+.side.right { justify-self: end; }
+.side[aria-pressed="true"] { background: var(--loop); border-color: var(--loop); color: var(--loop-ink); }
+
+.foot { color: var(--muted); font-size: 12.5px; display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
+.foot p { margin: 0; }
+.privacy { display: flex; gap: 8px; align-items: flex-start; }
+
+.toast {
+  position: fixed; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 10px; font-size: 13px; z-index: 20;
+  max-width: calc(100% - 32px); text-align: center;
+}
+.dropzone {
+  position: fixed; inset: 0; z-index: 30; display: grid; place-items: center;
+  background: var(--bg); opacity: .94; font-size: 18px; font-weight: 600; border: 3px dashed var(--accent);
+}
+
+@media (max-width: 420px) {
+  .ab { grid-template-columns: auto 1fr auto auto; }
+  .ab .setnow { grid-column: 2 / -1; }
+  .transport { gap: 6px; padding: 7px; }
+  .tbtn { min-width: 50px; }
+  .side { font-size: 12px; padding: 0 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch .track, .switch .track::after { transition: none; }
+}
+</style>
+
+<main class="app">
+  <header class="top">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+        <rect width="30" height="30" rx="8" fill="var(--accent)"/>
+        <g fill="var(--accent-ink)">
+          <rect x="6" y="12" width="2.4" height="6" rx="1.2"/><rect x="10.2" y="8" width="2.4" height="14" rx="1.2"/>
+          <rect x="14.4" y="10.5" width="2.4" height="9" rx="1.2"/><rect x="18.6" y="6.5" width="2.4" height="17" rx="1.2"/>
+          <rect x="22.8" y="11.5" width="2.4" height="7" rx="1.2"/>
+        </g>
+      </svg>
+      <h1>레슨 플레이어</h1>
+    </div>
+    <label class="btn btn-primary" for="file">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v9M4 6l4-4 4 4M2.5 13.5h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      파일 열기
+    </label>
+    <input class="sr-only" type="file" id="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg">
+  </header>
+
+  <section class="now" aria-live="polite">
+    <div class="fname" id="fname">불러오는 중…</div>
+    <div class="fmeta" id="fmeta"></div>
+    <button class="resume" id="resume" hidden></button>
+  </section>
+
+  <section class="card" aria-label="파형">
+    <div class="clock mono"><span id="cur">0:00.0</span><span class="total">/ <span id="dur">0:00</span></span></div>
+    <canvas class="overview" id="overview" aria-label="전체 위치. 탭하면 그 위치로 이동해요"></canvas>
+    <div class="main-wrap">
+      <canvas class="mainwave" id="main" aria-label="파형. 탭하면 이동, 옆으로 드래그하면 반복 구간 선택"></canvas>
+      <div class="wstatus" id="wstatus" hidden></div>
+    </div>
+    <div class="row">
+      <span class="lbl">보기</span>
+      <div class="chips" id="zoomChips">
+        <button class="chip" data-zoom="all" aria-pressed="true">전체</button>
+        <button class="chip" data-zoom="60" aria-pressed="false">1분</button>
+        <button class="chip" data-zoom="20" aria-pressed="false">20초</button>
+      </div>
+    </div>
+    <p class="hint">파형을 탭하면 그 위치로 이동해요. 옆으로 드래그하면 반복 구간이 잡히고, 구간 끝의 A·B 표시를 끌어서 조절할 수 있어요.</p>
+  </section>
+
+  <section class="card" id="loopCard" aria-label="구간 반복">
+    <div class="card-head">
+      <h2>구간 반복</h2>
+      <label class="switch"><input type="checkbox" id="loopOn"><span class="track"></span><span id="loopState">꺼짐</span></label>
+    </div>
+    <div class="ab">
+      <span class="tag">A</span>
+      <span class="abtime mono empty" id="aTime">—</span>
+      <button class="nudge" data-nudge="A" data-d="-0.5" aria-label="A 지점 0.5초 앞으로">−0.5</button>
+      <button class="nudge" data-nudge="A" data-d="0.5" aria-label="A 지점 0.5초 뒤로">+0.5</button>
+      <button class="setnow" id="setA">지금 위치를 A로</button>
+    </div>
+    <div class="ab">
+      <span class="tag">B</span>
+      <span class="abtime mono empty" id="bTime">—</span>
+      <button class="nudge" data-nudge="B" data-d="-0.5" aria-label="B 지점 0.5초 앞으로">−0.5</button>
+      <button class="nudge" data-nudge="B" data-d="0.5" aria-label="B 지점 0.5초 뒤로">+0.5</button>
+      <button class="setnow" id="setB">지금 위치를 B로</button>
+    </div>
+    <div class="row">
+      <span class="lbl">다시 시작 전 쉼</span>
+      <div class="chips" id="gapChips">
+        <button class="chip" data-gap="0" aria-pressed="true">없음</button>
+        <button class="chip" data-gap="1" aria-pressed="false">1초</button>
+        <button class="chip" data-gap="2" aria-pressed="false">2초</button>
+      </div>
+      <button class="linkbtn" id="clearAB">구간 지우기</button>
+    </div>
+    <p class="loopinfo" id="loopInfo">들으면서 시작할 곳에서 A, 끝낼 곳에서 B를 누르세요.</p>
+  </section>
+
+  <section class="card" id="speedCard" aria-label="속도">
+    <div class="card-head">
+      <h2>속도</h2>
+      <span class="rateval mono" id="rateVal">1.00x</span>
+    </div>
+    <div class="raterow">
+      <button class="round" id="rateDown" aria-label="0.05 느리게">−</button>
+      <input type="range" id="rate" min="0.5" max="1.5" step="0.05" value="1" aria-label="재생 속도">
+      <button class="round" id="rateUp" aria-label="0.05 빠르게">+</button>
+    </div>
+    <div class="chips" id="rateChips">
+      <button class="chip" data-rate="0.5">0.5x</button>
+      <button class="chip" data-rate="0.7">0.7x</button>
+      <button class="chip" data-rate="0.8">0.8x</button>
+      <button class="chip" data-rate="0.9">0.9x</button>
+      <button class="chip" data-rate="1">1.0x</button>
+      <button class="chip" data-rate="1.2">1.2x</button>
+    </div>
+    <p class="hint">속도를 바꿔도 음정은 그대로예요.</p>
+  </section>
+
+  <section class="card" aria-label="북마크">
+    <div class="card-head">
+      <h2>북마크</h2>
+      <button class="btn small" id="addMark">+ 지금 위치 저장</button>
+    </div>
+    <ul class="marks" id="markList"></ul>
+    <p class="hint" id="markEmpty">자주 돌아갈 위치를 저장해 두세요. 이름을 눌러서 바꿀 수 있어요.</p>
+  </section>
+
+  <div class="transport" role="group" aria-label="재생 컨트롤">
+    <button class="side left mono" id="rateBadge" aria-label="속도 설정으로 이동">1.00x</button>
+    <button class="tbtn" id="back" aria-label="5초 뒤로">−5초</button>
+    <button class="play" id="play" aria-label="재생">
+      <svg id="icoPlay" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>
+      <svg id="icoPause" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" hidden><rect x="6" y="4.5" width="4.2" height="15" rx="1.2" fill="currentColor"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.2" fill="currentColor"/></svg>
+    </button>
+    <button class="tbtn" id="fwd" aria-label="5초 앞으로">+5초</button>
+    <button class="side right" id="loopQuick" aria-pressed="false">A↔B 반복</button>
+  </div>
+
+  <footer class="foot">
+    <p class="privacy">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex:none;margin-top:2px"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      <span>파일은 이 기기 안에서만 열려요. 서버로 올라가지 않아요. 마지막에 연 파일, 구간, 북마크는 이 기기 브라우저에만 저장돼요.</span>
+    </p>
+    <p>컴퓨터 단축키: Space 재생/정지 · ←/→ 5초 이동 · A·B 구간 지정 · L 반복 켜기/끄기</p>
+    <p><button class="linkbtn" id="loadSample" style="margin:0;padding:0">샘플 음원 다시 열기</button></p>
+  </footer>
+</main>
+
+<audio id="audio" preload="auto"></audio>
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="dropzone" id="dropzone" hidden>여기에 놓으면 파일이 열려요</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const audio = $('audio');
+  const RATE = 50; // waveform buckets per second
+  const S = {
+    key: null, name: '', isSample: false, url: null, token: 0,
+    peaks: null, peaksDone: false, norm: 1,
+    A: null, B: null, loop: false, gap: 0, marks: [], savedPos: 0,
+    zoom: 'all', v0: 0, dragging: false, inGap: false, gapTimer: null,
+    dirty: true, lastSave: 0
+  };
+
+  // ---------- helpers ----------
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const D = () => (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : 0;
+  const pad = (n) => String(n).padStart(2, '0');
+  function fmt(t, tenths) {
+    if (!isFinite(t) || t < 0) t = 0;
+    const ds = Math.floor(t * 10 + 1e-6);
+    const tot = Math.floor(ds / 10), h = Math.floor(tot / 3600), m = Math.floor(tot % 3600 / 60), s = tot % 60;
+    return (h ? h + ':' + pad(m) : m) + ':' + pad(s) + (tenths ? '.' + (ds % 10) : '');
+  }
+  function lsGet(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  let toastTimer;
+  function toast(msg) {
+    const el = $('toast'); el.textContent = msg; el.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
+  }
+  function sizeText(b) { return b >= 1e6 ? (b / 1e6).toFixed(1) + 'MB' : Math.max(1, Math.round(b / 1e3)) + 'KB'; }
+
+  // ---------- IndexedDB: remember last file on this device ----------
+  function idbOpen() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('lesson-player', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('files');
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+  }
+  async function idbPut(v) {
+    try {
+      const db = await idbOpen();
+      await new Promise((res, rej) => { const tx = db.transaction('files', 'readwrite'); tx.objectStore('files').put(v, 'last'); tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); });
+    } catch (e) {}
+  }
+  async function idbGet() {
+    try {
+      const db = await idbOpen();
+      return await new Promise((res, rej) => { const r = db.transaction('files').objectStore('files').get('last'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    } catch (e) { return null; }
+  }
+
+  // ---------- per-file state ----------
+  function saveFile() {
+    if (!S.key) return;
+    lsSet('lp:file:' + S.key, { A: S.A, B: S.B, loop: S.loop, gap: S.gap, marks: S.marks, pos: audio.currentTime || 0 });
+  }
+
+  // ---------- waveform peaks ----------
+  function peaksFrom(ab) {
+    const n = Math.max(1, Math.ceil(ab.duration * RATE)), out = new Float32Array(n), len = ab.length;
+    for (let c = 0; c < Math.min(2, ab.numberOfChannels); c++) {
+      const d = ab.getChannelData(c);
+      for (let i = 0; i < len; i++) { const b = (i * n / len) | 0; const v = d[i] < 0 ? -d[i] : d[i]; if (v > out[b]) out[b] = v; }
+    }
+    return out;
+  }
+  function concat(parts) {
+    let n = 0; for (const p of parts) n += p.length;
+    const out = new Float32Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
+  }
+  function setNorm() {
+    const p = S.peaks; if (!p || !p.length) { S.norm = 1; return; }
+    const step = Math.max(1, Math.floor(p.length / 6000)), sample = [];
+    for (let i = 0; i < p.length; i += step) sample.push(p[i]);
+    sample.sort((a, b) => a - b);
+    S.norm = Math.max(0.0001, sample[Math.floor(sample.length * 0.995)] || sample[sample.length - 1]);
+  }
+  function makeCtx() {
+    for (const sr of [3000, 8000, 22050, 44100]) { try { return new OfflineAudioContext(1, sr, sr); } catch (e) {} }
+    return null;
+  }
+  function wstatus(msg) { const el = $('wstatus'); el.textContent = msg || ''; el.hidden = !msg; }
+
+  async function computePeaks(blob, name, tok) {
+    wstatus('파형 그리는 중…');
+    const ctx = makeCtx();
+    if (!ctx) { wstatus('이 브라우저에서는 파형 없이 재생돼요'); return; }
+    let buf;
+    try { buf = await blob.arrayBuffer(); } catch (e) { wstatus('파형 없이 재생돼요'); return; }
+    if (tok !== S.token) return;
+    const isMp3 = /\.mp3$/i.test(name) || blob.type === 'audio/mpeg' || blob.type === 'audio/mp3';
+    const len = buf.byteLength;
+
+    if (!isMp3 || len <= 3e6) {
+      if (len > 80e6) { wstatus('파일이 커서 파형 없이 재생돼요'); return; }
+      try {
+        const ab = await ctx.decodeAudioData(buf.slice(0));
+        if (tok !== S.token) return;
+        S.peaks = peaksFrom(ab); S.peaksDone = true; setNorm(); S.dirty = true; wstatus(''); return;
+      } catch (e) {
+        if (!isMp3) { wstatus('파형 없이 재생돼요'); return; }
+      }
+    }
+    // MP3: decode in slices so long lessons don't run the phone out of memory
+    const CH = 1.5e6, parts = []; let bps = 0, ok = 0;
+    for (let off = 0; off < len; off += CH) {
+      if (tok !== S.token) return;
+      const slice = buf.slice(off, Math.min(len, off + CH));
+      try {
+        const ab = await ctx.decodeAudioData(slice);
+        parts.push(peaksFrom(ab)); ok++;
+        if (ab.duration > 0) bps = slice.byteLength / ab.duration;
+      } catch (e) {
+        if (bps) parts.push(new Float32Array(Math.ceil(slice.byteLength / bps * RATE)));
+      }
+      if (tok !== S.token) return;
+      S.peaks = concat(parts); setNorm(); S.dirty = true;
+      wstatus('파형 그리는 중 ' + Math.min(99, Math.round((off + CH) / len * 100)) + '%');
+    }
+    if (!ok) { S.peaks = null; wstatus('파형 없이 재생돼요'); return; }
+    S.peaksDone = true; S.dirty = true; wstatus('');
+  }
+  function peakAt(t0, t1) {
+    const p = S.peaks; if (!p) return 0;
+    const d = D();
+    const scale = (S.peaksDone && d) ? p.length / (d * RATE) : 1;
+    let i0 = Math.floor(t0 * RATE * scale), i1 = Math.ceil(t1 * RATE * scale);
+    if (i1 <= i0) i1 = i0 + 1;
+    i0 = Math.max(0, i0); i1 = Math.min(p.length, i1);
+    let m = 0; for (let i = i0; i < i1; i++) if (p[i] > m) m = p[i];
+    return Math.min(1, m / S.norm);
+  }
+
+  // ---------- drawing ----------
+  let colorCache = null;
+  function colors() {
+    if (colorCache) return colorCache;
+    const cs = getComputedStyle(document.documentElement), g = (n) => cs.getPropertyValue(n).trim();
+    return (colorCache = { wave: g('--wave'), played: g('--accent'), loop: g('--loop'), loopInk: g('--loop-ink'), fill: g('--loop-fill'), fillOff: g('--loop-fill-off'), ink: g('--ink'), muted: g('--muted') });
+  }
+  function fitCanvas(c) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    return dpr;
+  }
+  function viewWin() {
+    const d = D() || 1;
+    if (S.zoom === 'all' || S.zoom >= d) return [0, d];
+    const w = S.zoom, v0 = clamp(S.v0, 0, d - w);
+    return [v0, v0 + w];
+  }
+  function ensureVisible(t, center) {
+    if (S.zoom === 'all') return;
+    const [s, e] = viewWin(), w = e - s;
+    if (center || t < s || t > s + w * 0.88) S.v0 = clamp(t - w * (center ? 0.5 : 0.12), 0, Math.max(0, D() - w));
+  }
+  function drawRegion(x, tx, H, dpr, col, tabs) {
+    if (S.A == null) return;
+    const xa = tx(S.A);
+    if (S.B != null) { const xb = tx(S.B); x.fillStyle = S.loop ? col.fill : col.fillOff; x.fillRect(xa, 0, xb - xa, H); }
+    x.fillStyle = col.loop;
+    const edges = [['A', S.A]]; if (S.B != null) edges.push(['B', S.B]);
+    for (const [lab, t] of edges) {
+      const xe = tx(t); x.fillRect(xe - dpr, 0, 2 * dpr, H);
+      if (tabs) {
+        const tw = 16 * dpr, bx = lab === 'A' ? xe - dpr : xe + dpr - tw;
+        x.fillStyle = col.loop; x.fillRect(bx, 0, tw, tw);
+        x.fillStyle = col.loopInk; x.font = '600 ' + (11 * dpr) + 'px "IBM Plex Mono", monospace';
+        x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(lab, bx + tw / 2, tw / 2 + dpr * 0.5);
+        x.fillStyle = col.loop;
+      }
+    }
+  }
+  function drawWave(c, s, e, opts) {
+    const dpr = fitCanvas(c), x = c.getContext('2d'), W = c.width, H = c.height, span = e - s || 1;
+    const col = colors(), cur = audio.currentTime || 0, tx = (t) => (t - s) / span * W;
+    x.clearRect(0, 0, W, H);
+    drawRegion(x, tx, H, dpr, col, opts.tabs);
+    const step = opts.step * dpr, bw = opts.bar * dpr, pad = opts.pad * dpr;
+    for (let px = 0; px < W; px += step) {
+      const t0 = s + px / W * span, t1 = s + (px + step) / W * span;
+      const a = S.peaks ? Math.pow(peakAt(t0, t1), 0.7) : 0;
+      const h = Math.max(1.5 * dpr, a * (H - pad * 2));
+      x.fillStyle = t1 <= cur ? col.played : col.wave;
+      x.fillRect(px, (H - h) / 2, bw, h);
+    }
+    if (opts.marks) {
+      x.fillStyle = col.played;
+      for (const m of S.marks) { if (m.t < s || m.t > e) continue; const xm = tx(m.t); x.beginPath(); x.moveTo(xm - 5 * dpr, H); x.lineTo(xm + 5 * dpr, H); x.lineTo(xm, H - 7 * dpr); x.closePath(); x.fill(); }
+    }
+    if (opts.viewport && S.zoom !== 'all') {
+      const [vs, ve] = viewWin(); x.strokeStyle = col.ink; x.lineWidth = 1.5 * dpr;
+      x.strokeRect(tx(vs) + dpr, dpr, Math.max(4 * dpr, tx(ve) - tx(vs) - 2 * dpr), H - 2 * dpr);
+    }
+    x.fillStyle = col.ink; x.fillRect(tx(cur) - dpr, 0, 2 * dpr, H);
+  }
+  function render() {
+    const [s, e] = viewWin();
+    drawWave($('main'), s, e, { step: 3, bar: 2, pad: 6, tabs: true, marks: true });
+    drawWave($('overview'), 0, D() || 1, { step: 2, bar: 1.2, pad: 3, viewport: true });
+    $('cur').textContent = fmt(audio.currentTime, true);
+    $('dur').textContent = fmt(D());
+  }
+
+  // ---------- playback & loop ----------
+  function updatePlayBtn() {
+    const playing = !audio.paused || S.inGap;
+    $('icoPlay').hidden = playing; $('icoPause').hidden = !playing;
+    $('play').setAttribute('aria-label', playing ? '일시정지' : '재생');
+  }
+  function cancelGap() { clearTimeout(S.gapTimer); S.inGap = false; }
+  function hasRegion() { return S.A != null && S.B != null; }
+  function jumpToA() {
+    if (S.gap > 0) {
+      S.inGap = true; audio.pause(); audio.currentTime = S.A; S.dirty = true;
+      S.gapTimer = setTimeout(() => { S.inGap = false; audio.play().catch(() => {}); updatePlayBtn(); }, S.gap * 1000);
+    } else { audio.currentTime = S.A; }
+    S.dirty = true;
+  }
+  function loopCheck() {
+    if (!S.loop || !hasRegion() || S.inGap || audio.paused) return;
+    if (audio.currentTime >= S.B - 0.02) jumpToA();
+  }
+  function play() {
+    if (S.loop && hasRegion() && (audio.currentTime < S.A - 0.05 || audio.currentTime >= S.B - 0.02)) audio.currentTime = S.A;
+    $('resume').hidden = true;
+    audio.play().catch(() => toast('재생할 수 없어요. 오디오 파일인지 확인해 주세요.'));
+  }
+  function togglePlay() {
+    if (S.inGap) { cancelGap(); updatePlayBtn(); return; }
+    if (audio.paused) play(); else audio.pause();
+  }
+  function seek(t) {
+    cancelGap(); updatePlayBtn();
+    audio.currentTime = clamp(t, 0, D() || 0);
+    ensureVisible(audio.currentTime, false);
+    S.dirty = true;
+  }
+
+  // ---------- A/B ----------
+  function normalizeAB() {
+    const d = D() || Infinity;
+    if (S.A != null) S.A = clamp(S.A, 0, d);
+    if (S.B != null) S.B = clamp(S.B, 0, d);
+    if (hasRegion()) {
+      if (S.B < S.A) { const t = S.A; S.A = S.B; S.B = t; }
+      if (S.B - S.A < 0.2) S.B = Math.min(d, S.A + 0.2);
+    }
+  }
+  function regionChanged(wasComplete) {
+    normalizeAB();
+    if (!wasComplete && hasRegion()) S.loop = true;
+    if (!hasRegion()) S.loop = false;
+    saveFile(); renderAB(); S.dirty = true;
+  }
+  function renderAB() {
+    for (const [id, v] of [['aTime', S.A], ['bTime', S.B]]) {
+      const el = $(id); el.textContent = v == null ? '—' : fmt(v, true); el.classList.toggle('empty', v == null);
+    }
+    $('loopOn').checked = S.loop; $('loopState').textContent = S.loop ? '켜짐' : '꺼짐';
+    $('loopQuick').setAttribute('aria-pressed', String(S.loop));
+    let info;
+    if (hasRegion()) info = '구간 길이 ' + (S.B - S.A).toFixed(1) + '초' + (S.loop ? ' · 이 구간을 계속 반복해요' : ' · 반복이 꺼져 있어요');
+    else if (S.A != null) info = '끝낼 곳에서 B를 누르면 반복이 시작돼요.';
+    else info = '들으면서 시작할 곳에서 A, 끝낼 곳에서 B를 누르세요. 파형을 드래그해도 돼요.';
+    $('loopInfo').textContent = info;
+    for (const b of document.querySelectorAll('#gapChips .chip')) b.setAttribute('aria-pressed', String(Number(b.dataset.gap) === S.gap));
+  }
+  function setLoop(on) {
+    if (on && !hasRegion()) { toast('먼저 A와 B 지점을 정해 주세요'); on = false; }
+    S.loop = on;
+    if (on && (audio.currentTime < S.A || audio.currentTime >= S.B)) seek(S.A);
+    if (!on) cancelGap();
+    updatePlayBtn(); saveFile(); renderAB(); S.dirty = true;
+  }
+
+  // ---------- speed ----------
+  function setRate(r) {
+    r = Math.round(clamp(Number(r) || 1, 0.5, 1.5) * 100) / 100;
+    audio.preservesPitch = true; audio.mozPreservesPitch = true; audio.webkitPreservesPitch = true;
+    audio.defaultPlaybackRate = r; audio.playbackRate = r;
+    $('rate').value = r; $('rateVal').textContent = r.toFixed(2) + 'x'; $('rateBadge').textContent = r.toFixed(2) + 'x';
+    for (const b of document.querySelectorAll('#rateChips .chip')) b.setAttribute('aria-pressed', String(Math.abs(Number(b.dataset.rate) - r) < 0.001));
+    lsSet('lp:rate', r);
+  }
+
+  // ---------- bookmarks ----------
+  function renderMarks() {
+    const ul = $('markList'); ul.textContent = '';
+    S.marks.sort((a, b) => a.t - b.t);
+    S.marks.forEach((m, i) => {
+      const li = document.createElement('li');
+      const tb = document.createElement('button'); tb.className = 'mtime mono'; tb.textContent = fmt(m.t, true);
+      tb.setAttribute('aria-label', fmt(m.t) + '로 이동'); tb.onclick = () => seek(m.t);
+      const inp = document.createElement('input'); inp.className = 'mlabel'; inp.value = m.label; inp.id = 'mark-' + i;
+      inp.setAttribute('aria-label', '북마크 이름');
+      inp.oninput = () => { m.label = inp.value; saveFile(); };
+      const del = document.createElement('button'); del.className = 'mdel'; del.textContent = '×'; del.setAttribute('aria-label', '북마크 삭제');
+      del.onclick = () => { S.marks.splice(S.marks.indexOf(m), 1); saveFile(); renderMarks(); S.dirty = true; };
+      li.append(tb, inp, del); ul.append(li);
+    });
+    $('markEmpty').hidden = S.marks.length > 0;
+  }
+
+  // ---------- loading ----------
+  function setZoom(z) {
+    S.zoom = z === 'all' ? 'all' : Number(z);
+    for (const b of document.querySelectorAll('#zoomChips .chip')) b.setAttribute('aria-pressed', String(b.dataset.zoom === String(z)));
+    ensureVisible(audio.currentTime, true); S.dirty = true;
+  }
+  async function loadSource(blob, name, opts = {}) {
+    const tok = ++S.token;
+    cancelGap(); audio.pause();
+    if (S.url) URL.revokeObjectURL(S.url);
+    S.url = URL.createObjectURL(blob);
+    S.name = name; S.isSample = !!opts.sample;
+    S.key = opts.sample ? 'sample' : name + '|' + blob.size;
+    const saved = lsGet('lp:file:' + S.key) || opts.defaults || {};
+    S.A = saved.A ?? null; S.B = saved.B ?? null; S.loop = !!saved.loop; S.gap = saved.gap || 0;
+    S.marks = Array.isArray(saved.marks) ? saved.marks.filter(m => isFinite(m.t)) : [];
+    S.savedPos = saved.pos || 0;
+    S.peaks = null; S.peaksDone = false; S.norm = 1; S.v0 = 0;
+    setZoom('all');
+    $('fname').textContent = opts.sample ? '샘플 연습곡 (예시)' : name;
+    $('fmeta').textContent = opts.sample
+      ? '예시로 만든 음원이에요. 오른쪽 위 "파일 열기"로 내 레슨 파일을 열어 보세요.'
+      : (opts.recent ? '최근에 연 파일 · ' : '') + sizeText(blob.size) + ' · 이 기기 안에서만 재생돼요';
+    $('resume').hidden = true;
+    audio.src = S.url; audio.load();
+    renderAB(); renderMarks(); updatePlayBtn(); S.dirty = true;
+    if ('mediaSession' in navigator) {
+      try { navigator.mediaSession.metadata = new MediaMetadata({ title: opts.sample ? '샘플 연습곡' : name, artist: '레슨 플레이어' }); } catch (e) {}
+    }
+    if (opts.peaks) { S.peaks = opts.peaks; S.peaksDone = true; setNorm(); wstatus(''); }
+    else computePeaks(blob, name, tok);
+  }
+  audio.addEventListener('loadedmetadata', () => {
+    setRate(lsGet('lp:rate') || 1);
+    normalizeAB(); renderAB();
+    const p = S.savedPos;
+    if (!S.isSample && p > 5 && p < D() - 3) {
+      const b = $('resume'); b.textContent = '지난번 위치 ' + fmt(p) + '부터 이어 듣기'; b.hidden = false;
+      b.onclick = () => { seek(p); b.hidden = true; ensureVisible(p, true); };
+    }
+    S.dirty = true;
+  });
+  audio.addEventListener('error', () => { if (audio.src) toast('이 파일은 재생할 수 없어요. mp3, m4a, wav 파일을 열어 주세요.'); });
+  audio.addEventListener('play', updatePlayBtn);
+  audio.addEventListener('pause', () => { updatePlayBtn(); saveFile(); S.dirty = true; });
+  audio.addEventListener('timeupdate', () => {
+    loopCheck();
+    const now = Date.now(); if (now - S.lastSave > 3000) { S.lastSave = now; saveFile(); }
+  });
+  audio.addEventListener('ended', () => {
+    if (S.loop && hasRegion()) { jumpToA(); if (!S.gap) audio.play().catch(() => {}); }
+    S.dirty = true;
+  });
+
+  async function openFile(file) {
+    if (!file) return;
+    if (!/^audio\//.test(file.type) && !/\.(mp3|m4a|aac|wav|ogg|oga|flac)$/i.test(file.name)) { toast('오디오 파일(mp3 등)을 골라 주세요'); return; }
+    await loadSource(file, file.name);
+    if (file.size < 250e6) idbPut({ blob: file, name: file.name });
+  }
+
+  // ---------- sample (synthesized on the device, no download) ----------
+  function wavBlob(ab) {
+    const data = ab.getChannelData(0), n = data.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, ab.sampleRate, true); v.setUint32(28, ab.sampleRate * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, clamp(data[i], -1, 1) * 0x7fff, true);
+    return new Blob([buf], { type: 'audio/wav' });
+  }
+  async function makeSample() {
+    const sr = 22050, bpm = 90, beat = 60 / bpm;
+    const mel = [[60,1],[64,1],[67,1],[72,1],[71,.5],[69,.5],[67,1],[65,1],[64,2],
+                 [62,1],[65,1],[69,1],[72,1],[71,1],[67,1],[69,2],
+                 [67,.5],[65,.5],[64,.5],[62,.5],[60,1],[64,1],[67,1.5],[65,.5],[64,1],[62,1],[60,4]];
+    const total = 8 + mel.reduce((s, n) => s + n[1], 0);
+    const len = (total * beat + 1.5);
+    const ctx = new OfflineAudioContext(1, Math.ceil(sr * len), sr);
+    const master = ctx.createGain(); master.gain.value = 0.8; master.connect(ctx.destination);
+    const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+    function tone(freq, t, d, type, vol) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.02);
+    }
+    for (let b = 0; b < total; b++) tone(b % 4 === 0 ? 2200 : 1600, b * beat, 0.05, 'sine', b < 8 ? 0.35 : 0.16);
+    let t = 8 * beat;
+    for (const [m, d] of mel) { tone(hz(m), t, d * beat * 0.95, 'triangle', 0.32); tone(hz(m + 12), t, d * beat * 0.5, 'sine', 0.05); t += d * beat; }
+    const bass = [48, 48, 53, 55, 48, 53, 55, 48];
+    bass.forEach((m, i) => { const bt = (8 + i * 4) * beat; if (bt < total * beat) tone(hz(m), bt, 4 * beat * 0.9, 'triangle', 0.2); });
+    const ab = await ctx.startRendering();
+    return {
+      blob: wavBlob(ab), peaks: peaksFrom(ab),
+      defaults: {
+        A: 8 * beat, B: 17 * beat, loop: false, gap: 0,
+        marks: [{ t: 0, label: '예시: 카운트 4박 × 2' }, { t: 8 * beat, label: '예시: 멜로디 시작' }, { t: 17 * beat, label: '예시: 두 번째 프레이즈' }]
+      }
+    };
+  }
+  let sampleCache = null;
+  async function loadSample() {
+    try {
+      sampleCache = sampleCache || await makeSample();
+      await loadSource(sampleCache.blob, 'sample.wav', { sample: true, peaks: sampleCache.peaks, defaults: sampleCache.defaults });
+    } catch (e) {
+      $('fname').textContent = '파일을 열어 주세요';
+      $('fmeta').textContent = '오른쪽 위 "파일 열기"를 눌러 레슨 mp3를 고르세요.';
+    }
+  }
+
+  // ---------- waveform pointer input ----------
+  function xToT(c, clientX, s, e) {
+    const r = c.getBoundingClientRect();
+    return s + clamp((clientX - r.left) / r.width, 0, 1) * (e - s);
+  }
+  (function mainPointer() {
+    const c = $('main'); let mode = null, startX = 0, startT = 0, wasComplete = false;
+    c.addEventListener('pointerdown', (ev) => {
+      if (!D()) return;
+      const [s, e] = viewWin(), r = c.getBoundingClientRect();
+      const t = xToT(c, ev.clientX, s, e), px = (tt) => r.left + (tt - s) / (e - s) * r.width;
+      startX = ev.clientX; startT = t; wasComplete = hasRegion();
+      mode = 'pending';
+      const near = (tt) => tt != null && Math.abs(px(tt) - ev.clientX) < 16;
+      if (near(S.B)) mode = 'B'; else if (near(S.A)) mode = 'A';
+      S.dragging = true;
+      try { c.setPointerCapture(ev.pointerId); } catch (e2) {}
+    });
+    c.addEventListener('pointermove', (ev) => {
+      if (!mode) return;
+      const [s, e] = viewWin(), t = xToT(c, ev.clientX, s, e);
+      if (mode === 'pending' && Math.abs(ev.clientX - startX) > 8) mode = 'region';
+      if (mode === 'region') { S.A = Math.min(startT, t); S.B = Math.max(startT, t); }
+      else if (mode === 'A') S.A = t;
+      else if (mode === 'B') S.B = t;
+      if (mode !== 'pending') { renderAB(); S.dirty = true; }
+    });
+    const end = (ev, cancelled) => {
+      if (!mode) return;
+      const m = mode; mode = null; S.dragging = false;
+      if (m === 'pending' && !cancelled) { const [s, e] = viewWin(); seek(xToT(c, ev.clientX, s, e)); return; }
+      if (m === 'region') {
+        if (S.B - S.A < 0.3) { S.A = S.B = null; if (!cancelled) { const [s, e] = viewWin(); seek(xToT(c, ev.clientX, s, e)); } regionChanged(false); return; }
+        regionChanged(false); setLoop(true); return;
+      }
+      if (m === 'A' || m === 'B') regionChanged(wasComplete);
+    };
+    c.addEventListener('pointerup', (ev) => end(ev, false));
+    c.addEventListener('pointercancel', (ev) => end(ev, true));
+  })();
+  (function overviewPointer() {
+    const c = $('overview'); let down = false;
+    const go = (ev) => { const t = xToT(c, ev.clientX, 0, D() || 1); seek(t); ensureVisible(t, true); };
+    c.addEventListener('pointerdown', (ev) => { if (!D()) return; down = true; try { c.setPointerCapture(ev.pointerId); } catch (e) {} go(ev); });
+    c.addEventListener('pointermove', (ev) => { if (down) go(ev); });
+    c.addEventListener('pointerup', () => { down = false; });
+    c.addEventListener('pointercancel', () => { down = false; });
+  })();
+
+  // ---------- controls ----------
+  $('file').addEventListener('change', (e) => { openFile(e.target.files[0]); e.target.value = ''; });
+  $('play').onclick = togglePlay;
+  $('back').onclick = () => seek(audio.currentTime - 5);
+  $('fwd').onclick = () => seek(audio.currentTime + 5);
+  $('setA').onclick = () => { const w = hasRegion(); S.A = audio.currentTime; if (S.B != null && S.B <= S.A) S.B = null; regionChanged(w); };
+  $('setB').onclick = () => {
+    const w = hasRegion();
+    if (S.A == null) { toast('A 지점을 먼저 정해 주세요'); return; }
+    S.B = audio.currentTime;
+    if (S.B <= S.A) { toast('B는 A보다 뒤여야 해요'); S.B = null; return; }
+    regionChanged(w);
+    if (S.loop && !audio.paused) seek(S.A);
+  };
+  for (const b of document.querySelectorAll('[data-nudge]')) {
+    b.onclick = () => {
+      const k = b.dataset.nudge, w = hasRegion();
+      S[k] = (S[k] == null ? audio.currentTime : S[k]) + Number(b.dataset.d);
+      if (k === 'B' && S.A == null) S.A = Math.max(0, S.B - 5);
+      regionChanged(w);
+    };
+  }
+  $('clearAB').onclick = () => { S.A = S.B = null; cancelGap(); updatePlayBtn(); regionChanged(false); };
+  $('loopOn').onchange = (e) => setLoop(e.target.checked);
+  $('loopQuick').onclick = () => setLoop(!S.loop);
+  for (const b of document.querySelectorAll('#gapChips .chip')) b.onclick = () => { S.gap = Number(b.dataset.gap); saveFile(); renderAB(); };
+  for (const b of document.querySelectorAll('#zoomChips .chip')) b.onclick = () => setZoom(b.dataset.zoom);
+  $('rate').oninput = (e) => setRate(e.target.value);
+  $('rateDown').onclick = () => setRate(audio.playbackRate - 0.05);
+  $('rateUp').onclick = () => setRate(audio.playbackRate + 0.05);
+  for (const b of document.querySelectorAll('#rateChips .chip')) b.onclick = () => setRate(b.dataset.rate);
+  $('rateBadge').onclick = () => $('speedCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $('addMark').onclick = () => {
+    if (!D()) return;
+    S.marks.push({ t: audio.currentTime, label: '북마크 ' + (S.marks.length + 1) });
+    saveFile(); renderMarks(); S.dirty = true; toast(fmt(audio.currentTime) + ' 위치를 저장했어요');
+  };
+  $('loadSample').onclick = loadSample;
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target.closest('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === ' ' && !e.target.closest('button')) { e.preventDefault(); togglePlay(); }
+    else if (k === 'arrowleft') { e.preventDefault(); seek(audio.currentTime - 5); }
+    else if (k === 'arrowright') { e.preventDefault(); seek(audio.currentTime + 5); }
+    else if (k === 'a') $('setA').click();
+    else if (k === 'b') $('setB').click();
+    else if (k === 'l') setLoop(!S.loop);
+  });
+
+  // drag & drop on desktop
+  let dragDepth = 0;
+  window.addEventListener('dragenter', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { dragDepth++; $('dropzone').hidden = false; } });
+  window.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $('dropzone').hidden = true; });
+  window.addEventListener('dragover', (e) => e.preventDefault());
+  window.addEventListener('drop', (e) => { e.preventDefault(); dragDepth = 0; $('dropzone').hidden = true; openFile(e.dataTransfer.files[0]); });
+
+  if ('mediaSession' in navigator) {
+    const h = { play: () => play(), pause: () => audio.pause(), seekbackward: () => seek(audio.currentTime - 5), seekforward: () => seek(audio.currentTime + 5) };
+    for (const k in h) { try { navigator.mediaSession.setActionHandler(k, h[k]); } catch (e) {} }
+  }
+
+  // redraw on resize / theme change
+  const invalidate = () => { colorCache = null; S.dirty = true; };
+  if (window.ResizeObserver) new ResizeObserver(invalidate).observe($('main'));
+  window.addEventListener('resize', invalidate);
+  try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', invalidate); } catch (e) {}
+  new MutationObserver(invalidate).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
+  if (document.fonts) document.fonts.ready.then(invalidate);
+
+  (function frame() {
+    if (!audio.paused || S.dirty) {
+      loopCheck();
+      if (!audio.paused && !S.dragging) ensureVisible(audio.currentTime, false);
+      render(); S.dirty = false;
+    }
+    requestAnimationFrame(frame);
+  })();
+
+  setRate(lsGet('lp:rate') || 1);
+  (async () => {
+    const last = await idbGet();
+    if (last && last.blob) await loadSource(last.blob, last.name || 'lesson.mp3', { recent: true });
+    else await loadSample();
+  })();
+})();
+</script>
