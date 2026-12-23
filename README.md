@@ -26,4 +26,4 @@ python3 scripts/build_imweb.py player
 2. 코드(HTML) 위젯을 추가해요.
 3. `imweb-code.html` 내용 전체를 붙여넣고 저장한 다음 게시해요.
 
-할 일 목록은 [TODO.md](TODO.md)에 있어요.
+공통 색상과 컴포넌트 규칙은 [DESIGN.md](DESIGN.md)에, 할 일 목록은 [TODO.md](TODO.md)에 있어요.

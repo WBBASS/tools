@@ -1,27 +1,32 @@
 <!-- 레슨 플레이어 (아임웹 코드 위젯용): 이 내용 전체를 그대로 붙여넣으세요 -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<link rel="preconnect" href="https://fastly.jsdelivr.net" crossorigin>
 <style>
-/* Layout: one phone-first column — file, waveform, loop, speed, bookmarks — with a floating transport bar pinned to the bottom. */
+@font-face { font-family: "Paperlogy"; src: url("https://fastly.jsdelivr.net/gh/projectnoonnu/2408-3@1.0/Paperlogy-4Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Paperlogy"; src: url("https://fastly.jsdelivr.net/gh/projectnoonnu/2408-3@1.0/Paperlogy-6SemiBold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Paperlogy"; src: url("https://fastly.jsdelivr.net/gh/projectnoonnu/2408-3@1.0/Paperlogy-7Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+/* Shared look for every tool: see DESIGN.lp-md.
+   Layout: one phone-first column — file, waveform, loop, speed, bookmarks — with a floating transport bar pinned to the bottom. */
 .lp-app {
-  --bg: #f1f4f3;
+  --bg: #f5f5f7;
   --surface: #ffffff;
-  --surface-2: #e8eeec;
-  --line: #d6dedb;
-  --ink: #13201d;
-  --muted: #5a6964;
-  --accent: #0b7366;
+  --surface-2: #f0f3f4;
+  --line: #d2d2d7;
+  --ink: #1d1d1f;
+  --muted: #6e6e73;
+  --accent: #0f4c5c;
   --accent-ink: #ffffff;
-  --accent-soft: #d3ece8;
-  --wave: #b5c3bf;
+  --accent-soft: #e3f0f2;
+  --grad: linear-gradient(180deg, #0f4c5c, #2a8aa0);
+  --bar: rgba(255, 255, 255, 0.90);
+  --hair: rgba(0, 0, 0, 0.08);
+  --wave: #b3c8ce;
   --loop: #c97c0a;
   --loop-ink: #ffffff;
   --loop-fill: rgba(222, 146, 24, 0.20);
-  --loop-fill-off: rgba(120, 130, 128, 0.14);
-  --shadow: 0 8px 28px rgba(19, 32, 29, 0.14);
-  --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --loop-fill-off: rgba(110, 125, 130, 0.14);
+  --font-body: "Paperlogy", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  color-scheme: light;
 }
 
 .lp-app, .lp-app * { box-sizing: border-box; }
@@ -29,9 +34,12 @@
 .lp-app {
   background: var(--bg);
   color: var(--ink);
-  font-family: var(--font-body);
+  margin: 0;
   font-size: 15px;
   line-height: 1.5;
+  letter-spacing: -.01em;
+  word-break: keep-all;
+  -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
 .lp-app {
@@ -39,183 +47,197 @@
   margin: 0 auto;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 18px 24px;
+  padding-block: 16px 24px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
+.lp-app, .lp-app *, .lp-toast, .lp-dropzone { font-family: var(--font-body) !important; }
 :where(.lp-app) :where(button, input, label) { font: inherit; color: inherit; margin: 0; text-transform: none; letter-spacing: normal; box-shadow: none; }
 :where(.lp-app) :where(h1, h2, p, ul) { margin: 0; padding: 0; }
 .lp-app button { cursor: pointer; }
+.lp-app :where(button, input, label, h1, h2, p) { letter-spacing: -.01em; text-transform: none; box-shadow: none; }
 .lp-app :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .lp-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.lp-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.lp-mono { font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.03em; font-kerning: none; }
+.lp-ico { display: block; flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Header */
 .lp-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.lp-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.lp-brand svg { flex: none; }
-.lp-brand h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
+.lp-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.lp-brand h1 { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: -.03em; }
+.lp-apptile { flex: none; width: 46px; height: 46px; border-radius: 14px; background: var(--grad); color: var(--accent-ink); display: grid; place-items: center; }
+.lp-apptile .lp-ico { width: 24px; height: 24px; }
 .lp-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 42px; padding: 0 16px; border-radius: 12px;
-  border: 1px solid var(--line); background: var(--surface);
-  font-weight: 600; font-size: 14px; white-space: nowrap;
+  min-height: 44px; padding: 0 14px; border-radius: 12px;
+  border: 0; background: var(--surface-2);
+  font-weight: 600; font-size: 14px; white-space: nowrap; cursor: pointer;
 }
-.lp-btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.lp-btn.lp-small { min-height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+.lp-btn .lp-ico { width: 18px; height: 18px; }
+.lp-btn-primary { padding: 0 18px; border-radius: 999px; background: var(--grad); color: var(--accent-ink); font-size: 15px; }
 
 /* Now playing */
-.lp-now { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.lp-fname { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.lp-now { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 2px 2px 0; }
+.lp-fname { font-size: 17px; font-weight: 700; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .lp-fmeta { color: var(--muted); font-size: 13px; }
 .lp-resume {
-  align-self: flex-start; margin-top: 8px;
-  border: 1px solid var(--accent); background: var(--accent-soft); color: var(--ink);
-  border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 500;
+  align-self: flex-start; margin-top: 8px; min-height: 44px;
+  border: 0; background: var(--accent-soft); color: var(--accent);
+  border-radius: 999px; padding: 0 18px; font-size: 15px; font-weight: 600;
 }
 
 /* Cards */
 .lp-card {
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 16px;
+  border-radius: 20px;
+  padding: 18px;
   display: flex; flex-direction: column; gap: 12px;
 }
-.lp-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.lp-card-head h2 { margin: 0; font-size: 15px; font-weight: 700; }
-.lp-hint { margin: 0; color: var(--muted); font-size: 12.5px; }
-.lp-lbl { color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
+.lp-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
+.lp-ttl { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.lp-ttl h2 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.2; letter-spacing: -.03em; white-space: nowrap; }
+.lp-tile { flex: none; width: 38px; height: 38px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
+.lp-hint { margin: 0; color: var(--muted); font-size: 13px; }
+.lp-lbl { color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
 
 /* Waveform */
-.lp-clock { display: flex; align-items: baseline; gap: 8px; }
-.lp-clock #lp-cur { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; }
-.lp-clock .lp-total { color: var(--muted); font-size: 15px; }
-.lp-overview { width: 100%; height: 30px; display: block; border-radius: 6px; background: var(--surface-2); touch-action: pan-y; cursor: pointer; }
+.lp-clock { display: flex; align-items: baseline; gap: 8px; line-height: 1.1; }
+.lp-clock #lp-cur { font-size: 40px; }
+.lp-clock .lp-total { color: var(--muted); font-size: 17px; font-weight: 600; }
+.lp-overview { width: 100%; height: 30px; display: block; border-radius: 10px; background: var(--surface-2); touch-action: pan-y; cursor: pointer; }
 .lp-main-wrap { position: relative; }
 .lp-mainwave { width: 100%; height: 132px; display: block; border-radius: 10px; background: var(--surface-2); touch-action: pan-y; cursor: crosshair; }
 .lp-wstatus {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  background: var(--surface); border: 1px solid var(--line); color: var(--muted);
-  font-size: 12.5px; padding: 4px 10px; border-radius: 999px; pointer-events: none; white-space: nowrap;
+  background: var(--surface); color: var(--muted);
+  font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 999px; pointer-events: none; white-space: nowrap;
 }
-.lp-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lp-row { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
 .lp-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .lp-chip {
-  min-height: 34px; padding: 0 12px; border-radius: 999px;
-  border: 1px solid var(--line); background: var(--surface); font-size: 13px; font-weight: 500;
+  min-height: 44px; min-width: 44px; padding: 0 15px; border-radius: 999px;
+  border: 0; background: var(--surface-2); font-size: 14px; font-weight: 600; white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.lp-chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.lp-chip[aria-pressed="true"] { background: var(--grad); color: var(--accent-ink); }
+#lp-rateChips { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+#lp-rateChips .lp-chip { min-width: 0; padding: 0; font-weight: 700; letter-spacing: -.03em; }
 
 /* Loop */
 .lp-ab { display: grid; grid-template-columns: auto 1fr auto auto auto; align-items: center; gap: 8px; }
 .lp-tag {
-  width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
-  background: var(--loop); color: var(--loop-ink); font-family: var(--font-mono); font-weight: 600; font-size: 14px;
+  width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center;
+  background: var(--loop); color: var(--loop-ink); font-weight: 700; font-size: 15px;
 }
-.lp-abtime { font-size: 18px; font-weight: 600; }
-.lp-abtime.lp-empty { color: var(--muted); font-weight: 500; }
+.lp-abtime { font-size: 22px; }
+.lp-abtime.lp-empty { color: var(--muted); }
 .lp-nudge, .lp-setnow {
-  min-height: 38px; min-width: 48px; padding: 0 10px; border-radius: 10px;
-  border: 1px solid var(--line); background: var(--surface-2); font-size: 13px; font-weight: 500;
+  min-height: 44px; min-width: 54px; padding: 0 12px; border-radius: 12px;
+  border: 0; background: var(--surface-2); font-size: 14px; font-weight: 600; white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.lp-setnow { background: var(--surface); border-color: var(--loop); font-weight: 600; }
-.lp-loopinfo { color: var(--muted); font-size: 13px; }
-.lp-linkbtn { border: 0; background: none; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; font-size: 13px; padding: 6px 2px; margin-left: auto; }
+.lp-loopinfo { flex: 1; min-width: 0; margin: 0; color: var(--muted); font-size: 13px; }
+.lp-linkbtn { border: 0; background: none; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; font-size: 13px; min-height: 44px; padding: 0 2px; margin-left: auto; }
 
-.lp-switch { position: relative; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.lp-switch { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; font-weight: 600; cursor: pointer; }
 .lp-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.lp-switch .lp-track { width: 46px; height: 28px; border-radius: 999px; background: var(--line); position: relative; transition: background .15s; }
-.lp-switch .lp-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .15s; }
+.lp-switch .lp-track { width: 50px; height: 30px; border-radius: 999px; background: var(--line); position: relative; transition: background .25s; }
+.lp-switch .lp-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .25s; }
 .lp-switch input:checked + .lp-track { background: var(--loop); }
-.lp-switch input:checked + .lp-track::after { transform: translateX(18px); }
+.lp-switch input:checked + .lp-track::after { transform: translateX(20px); }
 .lp-switch input:focus-visible + .lp-track { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+.lp-loopfoot { display: flex; align-items: center; gap: 12px; }
+
 /* Speed */
-.lp-rateval { font-size: 22px; font-weight: 600; }
-.lp-raterow { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; }
+.lp-rateval { font-size: 34px; line-height: 1.1; }
+.lp-raterow { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; }
 .lp-round {
-  width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2);
-  font-size: 20px; line-height: 1; display: grid; place-items: center;
+  width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 0; background: var(--surface-2);
+  display: grid; place-items: center;
 }
-.lp-app input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
+.lp-app input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--accent); height: 44px; }
 
 /* Bookmarks */
 .lp-marks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.lp-marks li { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
+.lp-marks li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px; align-items: center; }
 .lp-mtime {
-  min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line);
-  background: var(--accent-soft); font-weight: 600; font-size: 13px;
+  min-height: 44px; min-width: 70px; padding: 0 10px; border-radius: 12px; border: 0;
+  background: var(--accent-soft); color: var(--accent); font-size: 15px;
 }
 .lp-mlabel {
-  min-width: 0; min-height: 36px; padding: 0 10px; border-radius: 8px;
-  border: 1px solid transparent; background: var(--surface-2); font-size: 14px;
+  width: 100%; min-width: 0; min-height: 44px; padding: 0 10px; border-radius: 12px;
+  border: 0; background: var(--surface-2); font-size: 16px; text-overflow: ellipsis;
 }
-.lp-mlabel:focus { border-color: var(--accent); outline: none; }
-.lp-mdel { width: 36px; height: 36px; border-radius: 8px; border: 0; background: none; color: var(--muted); font-size: 18px; }
+.lp-mlabel:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+.lp-mdel { width: 44px; height: 44px; padding: 0; border-radius: 12px; border: 0; background: none; color: var(--muted); display: grid; place-items: center; }
 
 /* Transport */
 .lp-transport {
   position: sticky; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 5;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow);
-  padding: 8px; display: grid; grid-template-columns: 1fr auto auto auto 1fr; align-items: center; gap: 8px;
+  background: var(--bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  border: 1px solid var(--hair); border-radius: 26px;
+  padding: 8px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr); align-items: center; gap: 8px;
 }
-.lp-tbtn {
-  height: 48px; min-width: 56px; padding: 0 8px; border-radius: 14px; border: 0; background: var(--surface-2);
-  font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums;
+.lp-tbtn, .lp-side {
+  height: 56px; padding: 0 4px; border-radius: 16px; border: 0; background: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  font-size: 12px; font-weight: 600; line-height: 1.2; white-space: nowrap;
 }
+.lp-tbtn { width: 56px; font-variant-numeric: tabular-nums; }
+.lp-tbtn .lp-ico { width: 24px; height: 24px; }
 .lp-play {
-  width: 60px; height: 60px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink);
+  width: 72px; height: 72px; padding: 0; border-radius: 50%; border: 0; background: var(--grad); color: var(--accent-ink);
   display: grid; place-items: center;
 }
-.lp-side { height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-size: 12.5px; font-weight: 600; padding: 0 8px; white-space: nowrap; }
-.lp-side.lp-left { justify-self: start; }
-.lp-side.lp-right { justify-self: end; }
-.lp-side[aria-pressed="true"] { background: var(--loop); border-color: var(--loop); color: var(--loop-ink); }
+.lp-play .lp-ico { width: 34px; height: 34px; fill: currentColor; }
+.lp-side { width: 100%; }
+.lp-side.lp-left { font-size: 17px; font-weight: 700; }
+.lp-side.lp-left::after { content: "속도"; font-size: 12px; font-weight: 600; letter-spacing: -.01em; }
+.lp-side[aria-pressed="true"] { background: var(--loop); color: var(--loop-ink); }
 
-.lp-foot { color: var(--muted); font-size: 12.5px; display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
+.lp-foot { color: var(--muted); font-size: 13px; display: flex; flex-direction: column; gap: 6px; padding: 4px 2px 0; }
 .lp-foot p { margin: 0; }
+.lp-foot .lp-linkbtn { margin: 0; padding: 0; }
 .lp-privacy { display: flex; gap: 8px; align-items: flex-start; }
+.lp-privacy .lp-ico { width: 18px; height: 18px; }
 
 .lp-toast {
-  position: fixed; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
-  background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 10px; font-size: 13px; z-index: 20;
-  max-width: calc(100% - 32px); text-align: center;
+  position: fixed; left: 50%; bottom: calc(116px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 14px; font-size: 14px; font-weight: 600; z-index: 20;
+  width: max-content; max-width: calc(100% - 32px); text-align: center; animation: lp-toast-in .25s ease-out;
 }
+@keyframes lp-toast-in { from { opacity: 0; } }
 .lp-dropzone {
   position: fixed; inset: 0; z-index: 30; display: grid; place-items: center;
-  background: var(--bg); opacity: .94; font-size: 18px; font-weight: 600; border: 3px dashed var(--accent);
+  background: var(--accent-soft); color: var(--accent); opacity: .96; font-size: 18px; font-weight: 700;
 }
 
-@media (max-width: 420px) {
+.lp-btn, .lp-resume, .lp-chip, .lp-nudge, .lp-setnow, .lp-round, .lp-mtime, .lp-tbtn, .lp-side, .lp-play { transition: transform .25s, background-color .25s; }
+.lp-btn:active, .lp-resume:active, .lp-chip:active, .lp-nudge:active, .lp-setnow:active, .lp-round:active, .lp-mtime:active, .lp-tbtn:active, .lp-side:active, .lp-play:active { transform: scale(.95); }
+
+@media (max-width: 480px) {
   .lp-ab { grid-template-columns: auto 1fr auto auto; }
-  .lp-ab .lp-setnow { grid-column: 2 / -1; }
-  .lp-transport { gap: 6px; padding: 7px; }
-  .lp-tbtn { min-width: 50px; }
-  .lp-side { font-size: 12px; padding: 0 6px; }
+  .lp-ab .lp-setnow { grid-column: 1 / -1; }
+  .lp-ab + .lp-ab { margin-top: 6px; }
+  .lp-transport { gap: 4px; }
+}
+@media (min-width: 660px) {
+  .lp-app { border-radius: 28px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .lp-switch .lp-track, .lp-switch .lp-track::after { transition: none; }
+  .lp-app *, .lp-app *::after, .lp-toast { transition: none !important; animation: none !important; }
 }
 </style>
 <main class="lp-app">
   <header class="lp-top">
     <div class="lp-brand">
-      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
-        <rect width="30" height="30" rx="8" fill="var(--accent)"/>
-        <g fill="var(--accent-ink)">
-          <rect x="6" y="12" width="2.4" height="6" rx="1.2"/><rect x="10.2" y="8" width="2.4" height="14" rx="1.2"/>
-          <rect x="14.4" y="10.5" width="2.4" height="9" rx="1.2"/><rect x="18.6" y="6.5" width="2.4" height="17" rx="1.2"/>
-          <rect x="22.8" y="11.5" width="2.4" height="7" rx="1.2"/>
-        </g>
-      </svg>
+      <span class="lp-apptile"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5v11M12 9v6M16 4v16M20 10v4"/></svg></span>
       <h1>레슨 플레이어</h1>
     </div>
     <label class="lp-btn lp-btn-primary" for="lp-file">
-      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v9M4 6l4-4 4 4M2.5 13.5h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5V4M7.5 8.5L12 4l4.5 4.5M4 15.5v2A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-2"/></svg>
       파일 열기
     </label>
     <input class="lp-sr-only" type="file" id="lp-file" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg">
@@ -247,7 +269,7 @@
 
   <section class="lp-card" id="lp-loopCard" aria-label="구간 반복">
     <div class="lp-card-head">
-      <h2>구간 반복</h2>
+      <div class="lp-ttl"><span class="lp-tile"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2.5l3.5 3.5L17 9.5M3.5 11.5V10a4 4 0 0 1 4-4h13M7 21.5L3.5 18 7 14.5M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></svg></span><h2>구간 반복</h2></div>
       <label class="lp-switch"><input type="checkbox" id="lp-loopOn"><span class="lp-track"></span><span id="lp-loopState">꺼짐</span></label>
     </div>
     <div class="lp-ab">
@@ -271,20 +293,22 @@
         <button class="lp-chip" data-gap="1" aria-pressed="false">1초</button>
         <button class="lp-chip" data-gap="2" aria-pressed="false">2초</button>
       </div>
+    </div>
+    <div class="lp-loopfoot">
+      <p class="lp-loopinfo" id="lp-loopInfo">들으면서 시작할 곳에서 A, 끝낼 곳에서 B를 누르세요.</p>
       <button class="lp-linkbtn" id="lp-clearAB">구간 지우기</button>
     </div>
-    <p class="lp-loopinfo" id="lp-loopInfo">들으면서 시작할 곳에서 A, 끝낼 곳에서 B를 누르세요.</p>
   </section>
 
   <section class="lp-card" id="lp-speedCard" aria-label="속도">
     <div class="lp-card-head">
-      <h2>속도</h2>
+      <div class="lp-ttl"><span class="lp-tile"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 18.5a9 9 0 1 1 15 0M12 14l4-4.5"/><circle cx="12" cy="14" r="1"/></svg></span><h2>속도</h2></div>
       <span class="lp-rateval lp-mono" id="lp-rateVal">1.00x</span>
     </div>
     <div class="lp-raterow">
-      <button class="lp-round" id="lp-rateDown" aria-label="0.05 느리게">−</button>
+      <button class="lp-round" id="lp-rateDown" aria-label="0.05 느리게"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
       <input type="range" id="lp-rate" min="0.5" max="1.5" step="0.05" value="1" aria-label="재생 속도">
-      <button class="lp-round" id="lp-rateUp" aria-label="0.05 빠르게">+</button>
+      <button class="lp-round" id="lp-rateUp" aria-label="0.05 빠르게"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button>
     </div>
     <div class="lp-chips" id="lp-rateChips">
       <button class="lp-chip" data-rate="0.5">0.5x</button>
@@ -299,8 +323,8 @@
 
   <section class="lp-card" aria-label="북마크">
     <div class="lp-card-head">
-      <h2>북마크</h2>
-      <button class="lp-btn lp-small" id="lp-addMark">+ 지금 위치 저장</button>
+      <div class="lp-ttl"><span class="lp-tile"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4h11v16L12 16l-5.5 4z"/></svg></span><h2>북마크</h2></div>
+      <button class="lp-btn lp-small" id="lp-addMark"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg>지금 위치 저장</button>
     </div>
     <ul class="lp-marks" id="lp-markList"></ul>
     <p class="lp-hint" id="lp-markEmpty">자주 돌아갈 위치를 저장해 두세요. 이름을 눌러서 바꿀 수 있어요.</p>
@@ -308,22 +332,22 @@
 
   <div class="lp-transport" role="group" aria-label="재생 컨트롤">
     <button class="lp-side lp-left lp-mono" id="lp-rateBadge" aria-label="속도 설정으로 이동">1.00x</button>
-    <button class="lp-tbtn" id="lp-back" aria-label="5초 뒤로">−5초</button>
+    <button class="lp-tbtn" id="lp-back" aria-label="5초 뒤로"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5v5h5M4.6 9.5A8.5 8.5 0 1 1 3.7 14"/></svg>−5초</button>
     <button class="lp-play" id="lp-play" aria-label="재생">
-      <svg id="lp-icoPlay" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>
-      <svg id="lp-icoPause" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" hidden><rect x="6" y="4.5" width="4.2" height="15" rx="1.2" fill="currentColor"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.2" fill="currentColor"/></svg>
+      <span id="lp-icoPlay"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
+      <span id="lp-icoPause" hidden><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.5h2v13H7zM15 5.5h2v13h-2z"/></svg></span>
     </button>
-    <button class="lp-tbtn" id="lp-fwd" aria-label="5초 앞으로">+5초</button>
-    <button class="lp-side lp-right" id="lp-loopQuick" aria-pressed="false">A↔B 반복</button>
+    <button class="lp-tbtn" id="lp-fwd" aria-label="5초 앞으로"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4.5v5h-5M19.4 9.5A8.5 8.5 0 1 0 20.3 14"/></svg>+5초</button>
+    <button class="lp-side lp-right" id="lp-loopQuick" aria-pressed="false"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2.5l3.5 3.5L17 9.5M3.5 11.5V10a4 4 0 0 1 4-4h13M7 21.5L3.5 18 7 14.5M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></svg>A-B 반복</button>
   </div>
 
   <footer class="lp-foot">
     <p class="lp-privacy">
-      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex:none;margin-top:2px"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
       <span>파일은 이 기기 안에서만 열려요. 서버로 올라가지 않아요. 마지막에 연 파일, 구간, 북마크는 이 기기 브라우저에만 저장돼요.</span>
     </p>
     <p>컴퓨터 단축키: Space 재생/정지 · ←/→ 5초 이동 · A·B 구간 지정 · L 반복 켜기/끄기</p>
-    <p><button class="lp-linkbtn" id="lp-loadSample" style="margin:0;padding:0">샘플 음원 다시 열기</button></p>
+    <p><button class="lp-linkbtn" id="lp-loadSample">샘플 음원 다시 열기</button></p>
   </footer>
 <audio id="lp-audio" preload="auto"></audio>
 <div class="lp-toast" id="lp-toast" role="status" hidden></div>
@@ -499,7 +523,7 @@
       if (tabs) {
         const tw = 16 * dpr, bx = lab === 'A' ? xe - dpr : xe + dpr - tw;
         x.fillStyle = col.loop; x.fillRect(bx, 0, tw, tw);
-        x.fillStyle = col.loopInk; x.font = '600 ' + (11 * dpr) + 'px "IBM Plex Mono", monospace';
+        x.fillStyle = col.loopInk; x.font = '700 ' + (11 * dpr) + 'px Paperlogy, sans-serif';
         x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(lab, bx + tw / 2, tw / 2 + dpr * 0.5);
         x.fillStyle = col.loop;
       }
@@ -629,7 +653,7 @@
       const inp = document.createElement('input'); inp.className = 'lp-mlabel'; inp.value = m.label; inp.id = 'lp-mark-' + i;
       inp.setAttribute('aria-label', '북마크 이름');
       inp.oninput = () => { m.label = inp.value; saveFile(); };
-      const del = document.createElement('button'); del.className = 'lp-mdel'; del.textContent = '×'; del.setAttribute('aria-label', '북마크 삭제');
+      const del = document.createElement('button'); del.className = 'lp-mdel'; del.innerHTML = '<svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>'; del.setAttribute('aria-label', '북마크 삭제');
       del.onclick = () => { S.marks.splice(S.marks.indexOf(m), 1); saveFile(); renderMarks(); S.dirty = true; };
       li.append(tb, inp, del); ul.append(li);
     });
@@ -830,7 +854,7 @@
   $('rateDown').onclick = () => setRate(audio.playbackRate - 0.05);
   $('rateUp').onclick = () => setRate(audio.playbackRate + 0.05);
   for (const b of document.querySelectorAll('#lp-rateChips .lp-chip')) b.onclick = () => setRate(b.dataset.rate);
-  $('rateBadge').onclick = () => $('speedCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $('rateBadge').onclick = () => $('speedCard').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
   $('addMark').onclick = () => {
     if (!D()) return;
     S.marks.push({ t: audio.currentTime, label: '북마크 ' + (S.marks.length + 1) });
