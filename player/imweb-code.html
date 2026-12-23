@@ -366,7 +366,7 @@
   const RATE = 50; // waveform buckets per second
   const S = {
     key: null, name: '', isSample: false, url: null, token: 0,
-    peaks: null, peaksDone: false, norm: 1,
+    peaks: null, peaksDone: false,
     A: null, B: null, loop: false, gap: 0, marks: [], savedPos: 0,
     zoom: 'all', v0: 0, dragging: false, inGap: false, gapTimer: null,
     dirty: true, lastSave: 0, rate: 1
@@ -419,24 +419,41 @@
   }
 
   // ---------- waveform peaks ----------
+  // Loudness (not the highest sample) per bucket: loud mixes touch the ceiling everywhere and would draw as a solid block.
   function peaksFrom(ab) {
-    const n = Math.max(1, Math.ceil(ab.duration * RATE)), out = new Float32Array(n), len = ab.length;
+    const n = Math.max(1, Math.ceil(ab.duration * RATE)), out = new Float32Array(n), cnt = new Uint32Array(n), len = ab.length;
     for (let c = 0; c < Math.min(2, ab.numberOfChannels); c++) {
       const d = ab.getChannelData(c);
-      for (let i = 0; i < len; i++) { const b = (i * n / len) | 0; const v = d[i] < 0 ? -d[i] : d[i]; if (v > out[b]) out[b] = v; }
+      for (let i = 0; i < len; i++) { const b = (i * n / len) | 0; out[b] += d[i] * d[i]; cnt[b]++; }
     }
+    for (let b = 0; b < n; b++) out[b] = cnt[b] ? Math.sqrt(out[b] / cnt[b]) : 0;
     return out;
   }
+  // Length of the MP3 frame starting at i, or 0 if none starts there.
+  function mp3Frame(u, i) {
+    if (i + 4 > u.length || u[i] !== 0xff || (u[i + 1] & 0xe6) !== 0xe2) return 0;
+    const ver = u[i + 1] >> 3 & 3, br = u[i + 2] >> 4, sr = u[i + 2] >> 2 & 3;
+    if (ver === 1 || br === 0 || br === 15 || sr === 3) return 0;
+    const kbps = (ver === 3 ? [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320] : [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160])[br];
+    const hz = [44100, 48000, 32000][sr] / (ver === 3 ? 1 : ver === 2 ? 2 : 4);
+    return Math.floor((ver === 3 ? 144 : 72) * kbps * 1000 / hz) + (u[i + 2] >> 1 & 1);
+  }
+  // First real frame at or after i. Three in a row, so stray bytes that look like a frame don't count.
+  function mp3Next(u, i) {
+    for (; i < u.length; i++) {
+      let k = i, ok = 0;
+      while (ok < 3) { const n = mp3Frame(u, k); if (!n) break; ok++; k += n; }
+      if (ok === 3) return i;
+    }
+    return u.length;
+  }
+  const knownDuration = () => new Promise((res) => {
+    let n = 0;
+    const t = setInterval(() => { if (D() || ++n > 30) { clearInterval(t); res(D()); } }, 100);
+  });
   function concat(parts) {
     let n = 0; for (const p of parts) n += p.length;
     const out = new Float32Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
-  }
-  function setNorm() {
-    const p = S.peaks; if (!p || !p.length) { S.norm = 1; return; }
-    const step = Math.max(1, Math.floor(p.length / 6000)), sample = [];
-    for (let i = 0; i < p.length; i += step) sample.push(p[i]);
-    sample.sort((a, b) => a - b);
-    S.norm = Math.max(0.0001, sample[Math.floor(sample.length * 0.995)] || sample[sample.length - 1]);
   }
   function makeCtx() {
     for (const sr of [3000, 8000, 22050, 44100]) { try { return new OfflineAudioContext(1, sr, sr); } catch (e) {} }
@@ -454,44 +471,58 @@
     const isMp3 = /\.mp3$/i.test(name) || blob.type === 'audio/mpeg' || blob.type === 'audio/mp3';
     const len = buf.byteLength;
 
-    if (!isMp3 || len <= 3e6) {
+    const dur = await knownDuration();
+    if (tok !== S.token) return;
+    if (!isMp3 || len <= 3e6 || (dur && dur <= 480)) {
       if (len > 80e6) { wstatus('파일이 커서 파형 없이 재생돼요'); return; }
       try {
         const ab = await ctx.decodeAudioData(buf.slice(0));
         if (tok !== S.token) return;
-        S.peaks = peaksFrom(ab); S.peaksDone = true; setNorm(); S.dirty = true; wstatus(''); return;
+        S.peaks = peaksFrom(ab); S.peaksDone = true; S.dirty = true; wstatus(''); return;
       } catch (e) {
         if (!isMp3) { wstatus('파형 없이 재생돼요'); return; }
       }
     }
-    // MP3: decode in slices so long lessons don't run the phone out of memory
-    const CH = 1.5e6, parts = []; let bps = 0, ok = 0;
-    for (let off = 0; off < len; off += CH) {
+    // MP3: decode in slices so long lessons don't run the phone out of memory.
+    // Every slice must start on a frame: iPhones refuse one that starts in the middle.
+    const CH = 1.5e6, parts = [], u = new Uint8Array(buf); let bps = 0, ok = 0, end = 0;
+    const tag = u[0] === 0x49 && u[1] === 0x44 && u[2] === 0x33 ? 10 + (u[6] << 21 | u[7] << 14 | u[8] << 7 | u[9]) : 0; // cover art etc.
+    for (let off = mp3Next(u, tag); off < len; off = end) {
       if (tok !== S.token) return;
-      const slice = buf.slice(off, Math.min(len, off + CH));
+      end = off + CH < len ? mp3Next(u, off + CH) : len;
+      const slice = buf.slice(off, end), bytes = end - off; // decoding empties the slice
       try {
         const ab = await ctx.decodeAudioData(slice);
         parts.push(peaksFrom(ab)); ok++;
-        if (ab.duration > 0) bps = slice.byteLength / ab.duration;
+        if (ab.duration > 0) bps = bytes / ab.duration;
       } catch (e) {
-        if (bps) parts.push(new Float32Array(Math.ceil(slice.byteLength / bps * RATE)));
+        if (bps) parts.push(new Float32Array(Math.ceil(bytes / bps * RATE)));
       }
       if (tok !== S.token) return;
-      S.peaks = concat(parts); setNorm(); S.dirty = true;
-      wstatus('파형 그리는 중 ' + Math.min(99, Math.round((off + CH) / len * 100)) + '%');
+      S.peaks = concat(parts); S.dirty = true;
+      wstatus('파형 그리는 중 ' + Math.min(99, Math.round(end / len * 100)) + '%');
     }
     if (!ok) { S.peaks = null; wstatus('파형 없이 재생돼요'); return; }
     S.peaksDone = true; S.dirty = true; wstatus('');
   }
+  // Loudness of buckets i0..i1.
+  function loud(p, i0, i1) {
+    i0 = Math.max(0, Math.floor(i0)); i1 = Math.min(p.length, Math.max(i0 + 1, Math.ceil(i1)));
+    let m = 0; for (let i = i0; i < i1; i++) m += p[i] * p[i];
+    return i1 > i0 ? Math.sqrt(m / (i1 - i0)) : 0;
+  }
+  // The loudest bar anywhere in the file at this zoom is full height, so bars keep their size while scrolling.
+  let normFor = null, norms = new Map();
   function peakAt(t0, t1) {
     const p = S.peaks; if (!p) return 0;
-    const d = D();
-    const scale = (S.peaksDone && d) ? p.length / (d * RATE) : 1;
-    let i0 = Math.floor(t0 * RATE * scale), i1 = Math.ceil(t1 * RATE * scale);
-    if (i1 <= i0) i1 = i0 + 1;
-    i0 = Math.max(0, i0); i1 = Math.min(p.length, i1);
-    let m = 0; for (let i = i0; i < i1; i++) if (p[i] > m) m = p[i];
-    return Math.min(1, m / S.norm);
+    const d = D(), k = RATE * ((S.peaksDone && d) ? p.length / (d * RATE) : 1), w = Math.max(1, (t1 - t0) * k), key = Math.round(w * 100);
+    if (normFor !== p) { normFor = p; norms = new Map(); }
+    if (!norms.has(key)) {
+      if (norms.size > 20) norms.clear();
+      let top = 0.0001; for (let i = 0; i < p.length; i += w) top = Math.max(top, loud(p, i, i + w));
+      norms.set(key, top);
+    }
+    return Math.min(1, loud(p, t0 * k, t1 * k) / norms.get(key));
   }
 
   // ---------- drawing ----------
@@ -543,7 +574,7 @@
     const step = opts.step * dpr, bw = opts.bar * dpr, pad = opts.pad * dpr;
     for (let px = 0; px < W; px += step) {
       const t0 = s + px / W * span, t1 = s + (px + step) / W * span;
-      const a = S.peaks ? Math.pow(peakAt(t0, t1), 0.7) : 0;
+      const a = S.peaks ? peakAt(t0, t1) : 0;
       const h = Math.max(1.5 * dpr, a * (H - pad * 2));
       x.fillStyle = t1 <= cur ? col.played : col.wave;
       x.fillRect(px, (H - h) / 2, bw, h);
@@ -819,7 +850,7 @@
     S.A = saved.A ?? null; S.B = saved.B ?? null; S.loop = !!saved.loop; S.gap = saved.gap || 0;
     S.marks = Array.isArray(saved.marks) ? saved.marks.filter(m => isFinite(m.t)) : [];
     S.savedPos = saved.pos || 0;
-    S.peaks = null; S.peaksDone = false; S.norm = 1; S.v0 = 0;
+    S.peaks = null; S.peaksDone = false; S.v0 = 0;
     setZoom('all');
     $('fname').textContent = opts.sample ? '샘플 연습곡 (예시)' : name;
     $('fmeta').textContent = opts.sample
@@ -831,7 +862,7 @@
     if ('mediaSession' in navigator) {
       try { navigator.mediaSession.metadata = new MediaMetadata({ title: opts.sample ? '샘플 연습곡' : name, artist: '레슨 플레이어' }); } catch (e) {}
     }
-    if (opts.peaks) { S.peaks = opts.peaks; S.peaksDone = true; setNorm(); wstatus(''); }
+    if (opts.peaks) { S.peaks = opts.peaks; S.peaksDone = true; wstatus(''); }
     else computePeaks(blob, name, tok);
   }
   audio.addEventListener('loadedmetadata', () => {
