@@ -318,7 +318,7 @@
       <button class="lp-chip" data-rate="1">1.0x</button>
       <button class="lp-chip" data-rate="1.2">1.2x</button>
     </div>
-    <p class="lp-hint">속도를 바꿔도 음정은 그대로예요.</p>
+    <p class="lp-hint" id="lp-rateHint">속도를 바꿔도 음정은 그대로예요.</p>
   </section>
 
   <section class="lp-card" aria-label="북마크">
@@ -363,7 +363,7 @@
     peaks: null, peaksDone: false, norm: 1,
     A: null, B: null, loop: false, gap: 0, marks: [], savedPos: 0,
     zoom: 'all', v0: 0, dragging: false, inGap: false, gapTimer: null,
-    dirty: true, lastSave: 0
+    dirty: true, lastSave: 0, rate: 1
   };
 
   // ---------- helpers ----------
@@ -531,7 +531,7 @@
   }
   function drawWave(c, s, e, opts) {
     const dpr = fitCanvas(c), x = c.getContext('2d'), W = c.width, H = c.height, span = e - s || 1;
-    const col = colors(), cur = audio.currentTime || 0, tx = (t) => (t - s) / span * W;
+    const col = colors(), cur = heard(), tx = (t) => (t - s) / span * W;
     x.clearRect(0, 0, W, H);
     drawRegion(x, tx, H, dpr, col, opts.tabs);
     const step = opts.step * dpr, bw = opts.bar * dpr, pad = opts.pad * dpr;
@@ -556,7 +556,7 @@
     const [s, e] = viewWin();
     drawWave($('main'), s, e, { step: 3, bar: 2, pad: 6, tabs: true, marks: true });
     drawWave($('overview'), 0, D() || 1, { step: 2, bar: 1.2, pad: 3, viewport: true });
-    $('cur').textContent = fmt(audio.currentTime, true);
+    $('cur').textContent = fmt(heard(), true);
     $('dur').textContent = fmt(D());
   }
 
@@ -581,12 +581,12 @@
   }
   function play() {
     if (S.loop && hasRegion() && (audio.currentTime < S.A - 0.05 || audio.currentTime >= S.B - 0.02)) audio.currentTime = S.A;
-    $('resume').hidden = true;
+    $('resume').hidden = true; hqWake();
     audio.play().catch(() => toast('재생할 수 없어요. 오디오 파일인지 확인해 주세요.'));
   }
   function togglePlay() {
     if (S.inGap) { cancelGap(); updatePlayBtn(); return; }
-    if (audio.paused) play(); else audio.pause();
+    if (audio.paused) play(); else pause();
   }
   function seek(t) {
     cancelGap(); updatePlayBtn();
@@ -635,12 +635,130 @@
   // ---------- speed ----------
   function setRate(r) {
     r = Math.round(clamp(Number(r) || 1, 0.5, 1.5) * 100) / 100;
-    audio.preservesPitch = true; audio.mozPreservesPitch = true; audio.webkitPreservesPitch = true;
-    audio.defaultPlaybackRate = r; audio.playbackRate = r;
+    S.rate = r;
     $('rate').value = r; $('rateVal').textContent = r.toFixed(2) + 'x'; $('rateBadge').textContent = r.toFixed(2) + 'x';
     for (const b of document.querySelectorAll('#lp-rateChips .lp-chip')) b.setAttribute('aria-pressed', String(Math.abs(Number(b.dataset.rate) - r) < 0.001));
     lsSet('lp:rate', r);
+    // While the good engine is playing, space changes out so its pitch correction keeps up with a dragged slider.
+    clearTimeout(rateTimer);
+    const wait = HQ.state === 'ready' && !audio.paused ? rateAt + HQ.lag * 1000 + 60 - performance.now() : 0;
+    if (wait > 0) rateTimer = setTimeout(applyRate, wait); else applyRate();
   }
+  let rateTimer, rateAt = 0;
+  function applyRate() {
+    const r = S.rate, hq = HQ.state === 'ready';
+    rateAt = performance.now();
+    const keep = !(hq && r !== 1);
+    audio.preservesPitch = keep; audio.mozPreservesPitch = keep; audio.webkitPreservesPitch = keep;
+    audio.defaultPlaybackRate = r; audio.playbackRate = r;
+    if (hq) {
+      const now = HQ.ctx.currentTime, block = hqBlock(r), set = { active: true, semitones: -12 * Math.log2(r), tonalityHz: 96000 };
+      if (block !== HQ.block) hqConfigure(block);
+      else set.output = now + HQ.lag;
+      HQ.node.schedule(set);
+      hqGains();
+    }
+  }
+
+  // ---------- high-quality slow-down ----------
+  // The browser's own pitch-keeping sounds choppy. Instead, let the file simply play slower (which lowers the pitch
+  // cleanly) and raise the pitch back with Signalsmith Stretch (MIT). If anything is unsupported, the browser's way stays.
+  const HQ = { state: 'idle', tries: 0, ctx: null, node: null, dry: null, wet: null, lag: 0, block: 0 };
+  // Slower playback needs longer analysis blocks to keep low chords clean; faster needs shorter ones to keep attacks sharp.
+  const hqBlock = (r) => r === 1 ? HQ.block || 280 : r <= 0.6 ? 440 : r < 1 ? 280 : 210;
+  async function hqConfigure(block) {
+    HQ.block = block;
+    HQ.node.configure({ blockMs: block, intervalMs: block / 4, splitComputation: true });
+    HQ.lag = await HQ.node.latency();
+  }
+  // The engine still holds a moment of sound after the file stops, so silence it on pause (but not in the rest before a loop).
+  function hqGains() {
+    if (HQ.state !== 'ready') return;
+    const now = HQ.ctx.currentTime, slow = S.rate !== 1, stopped = audio.paused && !S.inGap && !audio.ended;
+    HQ.dry.gain.setTargetAtTime(slow ? 0 : 1, now, 0.012);
+    HQ.wet.gain.setTargetAtTime(slow && !stopped ? 0.9 : 0, now, 0.012);
+  }
+  const HQ_SRC = 'https://fastly.jsdelivr.net/npm/signalsmith-stretch@1.3.2/SignalsmithStretch.js';
+  const HQ_HASH = 'sha384-OybCTCVNHtUz5nglC7YAwYE4kthCyJSsJLJ9L3AEHX67ZRZhYgA5aK142dNgs8cn';
+  let hqScript = null;
+  function hqLoad() {
+    return hqScript || (hqScript = new Promise((res, rej) => {
+      const el = document.createElement('script');
+      el.src = HQ_SRC; el.integrity = HQ_HASH; el.crossOrigin = 'anonymous';
+      el.onload = () => res(window.SignalsmithStretch); el.onerror = () => { hqScript = null; rej(new Error('load')); };
+      document.head.append(el);
+    }));
+  }
+  const within = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+  // Some browsers hand Web Audio the sound before the speed change. Play a silent test tone to be sure this one doesn't.
+  async function hqToneOk(ctx, tone, an) {
+    const buf = new Float32Array(an.frequencyBinCount), want = 1000 * 0.7;
+    for (let i = 0; i < 40; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+      if (tone.currentTime < 0.3) continue;
+      an.getFloatFrequencyData(buf);
+      let k = 1; for (let j = 2; j < buf.length; j++) if (buf[j] > buf[k]) k = j;
+      if (buf[k] > -50) return Math.abs(k * ctx.sampleRate / an.fftSize - want) < 25;
+    }
+    return false;
+  }
+  async function hqStart() {
+    if (HQ.state !== 'idle' || S.rate === 1) return;
+    if (!window.AudioContext || !window.AudioWorkletNode) { HQ.state = 'off'; return; }
+    HQ.state = 'busy';
+    let ctx = null, tone = null, url = null;
+    try {
+      // These must start inside the tap itself, or phones refuse to play them.
+      ctx = new AudioContext({ latencyHint: 'playback' });
+      const running = ctx.resume();
+      const n = 44100 * 4, pcm = new Float32Array(n);
+      for (let i = 0; i < n; i++) pcm[i] = 0.5 * Math.sin(2 * Math.PI * 1000 * i / 44100);
+      url = URL.createObjectURL(wavBlob({ getChannelData: () => pcm, sampleRate: 44100 }));
+      tone = new Audio(url);
+      tone.preservesPitch = false; tone.mozPreservesPitch = false; tone.webkitPreservesPitch = false;
+      tone.defaultPlaybackRate = 0.7; tone.playbackRate = 0.7;
+      const an = ctx.createAnalyser(); an.fftSize = 8192; an.smoothingTimeConstant = 0;
+      ctx.createMediaElementSource(tone).connect(an);
+      const toned = tone.play();
+      await within(Promise.all([running, toned]), 4000);
+      const [make, ok] = await within(Promise.all([hqLoad(), hqToneOk(ctx, tone, an)]), 15000);
+      if (!ok) { HQ.tries = 9; throw new Error('tone'); }
+      const node = await within(make(ctx, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }), 8000);
+      if (ctx.state !== 'running') throw new Error('stopped');
+      const dry = ctx.createGain(), wet = ctx.createGain(), src = ctx.createMediaElementSource(audio);
+      dry.gain.value = 1; wet.gain.value = 0;
+      src.connect(dry).connect(ctx.destination); src.connect(node).connect(wet).connect(ctx.destination);
+      Object.assign(HQ, { state: 'ready', ctx, node, dry, wet });
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+      ctx.addEventListener('statechange', hqWake);
+      applyRate();
+      $('rateHint').textContent = '속도를 바꿔도 음정은 그대로예요. 고음질 모드로 재생하고 있어요.';
+    } catch (e) {
+      HQ.state = ++HQ.tries < 4 ? 'idle' : 'off';
+      if (ctx) ctx.close().catch(() => {});
+    } finally {
+      if (tone) { tone.pause(); tone.removeAttribute('src'); tone.load(); }
+      if (url) URL.revokeObjectURL(url);
+    }
+  }
+  function hqWake() { if (HQ.ctx && HQ.ctx.state !== 'running' && HQ.ctx.state !== 'closed') HQ.ctx.resume().catch(() => {}); }
+  for (const t of ['click', 'touchend', 'keydown']) document.addEventListener(t, () => { hqWake(); hqStart(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) hqWake(); });
+
+  // Where the listener is hearing now: the engine's output runs slightly behind the file.
+  let heardFloor = 0;
+  function heard() {
+    const t = audio.currentTime || 0;
+    if (HQ.state !== 'ready' || S.rate === 1 || audio.paused) return t;
+    return Math.max(Math.min(heardFloor, t), t - HQ.lag * audio.playbackRate);
+  }
+  for (const t of ['play', 'pause']) audio.addEventListener(t, hqGains);
+  function pause() {
+    const t = heard();
+    audio.pause();
+    if (t < audio.currentTime) audio.currentTime = t;
+  }
+  audio.addEventListener('seeking', () => { heardFloor = audio.currentTime; });
 
   // ---------- bookmarks ----------
   function renderMarks() {
@@ -828,11 +946,11 @@
   $('play').onclick = togglePlay;
   $('back').onclick = () => seek(audio.currentTime - 5);
   $('fwd').onclick = () => seek(audio.currentTime + 5);
-  $('setA').onclick = () => { const w = hasRegion(); S.A = audio.currentTime; if (S.B != null && S.B <= S.A) S.B = null; regionChanged(w); };
+  $('setA').onclick = () => { const w = hasRegion(); S.A = heard(); if (S.B != null && S.B <= S.A) S.B = null; regionChanged(w); };
   $('setB').onclick = () => {
     const w = hasRegion();
     if (S.A == null) { toast('A 지점을 먼저 정해 주세요'); return; }
-    S.B = audio.currentTime;
+    S.B = heard();
     if (S.B <= S.A) { toast('B는 A보다 뒤여야 해요'); S.B = null; return; }
     regionChanged(w);
     if (S.loop && !audio.paused) seek(S.A);
@@ -851,14 +969,14 @@
   for (const b of document.querySelectorAll('#lp-gapChips .lp-chip')) b.onclick = () => { S.gap = Number(b.dataset.gap); saveFile(); renderAB(); };
   for (const b of document.querySelectorAll('#lp-zoomChips .lp-chip')) b.onclick = () => setZoom(b.dataset.zoom);
   $('rate').oninput = (e) => setRate(e.target.value);
-  $('rateDown').onclick = () => setRate(audio.playbackRate - 0.05);
-  $('rateUp').onclick = () => setRate(audio.playbackRate + 0.05);
+  $('rateDown').onclick = () => setRate(S.rate - 0.05);
+  $('rateUp').onclick = () => setRate(S.rate + 0.05);
   for (const b of document.querySelectorAll('#lp-rateChips .lp-chip')) b.onclick = () => setRate(b.dataset.rate);
   $('rateBadge').onclick = () => $('speedCard').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
   $('addMark').onclick = () => {
     if (!D()) return;
-    S.marks.push({ t: audio.currentTime, label: '북마크 ' + (S.marks.length + 1) });
-    saveFile(); renderMarks(); S.dirty = true; toast(fmt(audio.currentTime) + ' 위치를 저장했어요');
+    S.marks.push({ t: heard(), label: '북마크 ' + (S.marks.length + 1) });
+    saveFile(); renderMarks(); S.dirty = true; toast(fmt(heard()) + ' 위치를 저장했어요');
   };
   $('loadSample').onclick = loadSample;
 
@@ -882,7 +1000,7 @@
   window.addEventListener('drop', (e) => { e.preventDefault(); dragDepth = 0; $('dropzone').hidden = true; openFile(e.dataTransfer.files[0]); });
 
   if ('mediaSession' in navigator) {
-    const h = { play: () => play(), pause: () => audio.pause(), seekbackward: () => seek(audio.currentTime - 5), seekforward: () => seek(audio.currentTime + 5) };
+    const h = { play: () => play(), pause: () => pause(), seekbackward: () => seek(audio.currentTime - 5), seekforward: () => seek(audio.currentTime + 5) };
     for (const k in h) { try { navigator.mediaSession.setActionHandler(k, h[k]); } catch (e) {} }
   }
 
@@ -904,6 +1022,7 @@
   })();
 
   setRate(lsGet('lp:rate') || 1);
+  hqLoad().catch(() => {});
   (async () => {
     const last = await idbGet();
     if (last && last.blob) await loadSource(last.blob, last.name || 'lesson.mp3', { recent: true });
