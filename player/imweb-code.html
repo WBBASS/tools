@@ -18,8 +18,8 @@
   --accent-ink: #ffffff;
   --accent-soft: #e3f0f2;
   --grad: linear-gradient(180deg, #0f4c5c, #2a8aa0);
-  --bar: rgba(255, 255, 255, 0.90);
-  --hair: rgba(0, 0, 0, 0.08);
+  --bar: #dcebee;
+  --hair: rgba(15, 76, 92, 0.14);
   --wave: #b3c8ce;
   --loop: #c97c0a;
   --loop-ink: #ffffff;
@@ -47,7 +47,7 @@
   margin: 0 auto;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 16px 24px;
+  padding-block: 16px 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -175,10 +175,11 @@
 
 /* Transport */
 .lp-transport {
-  position: sticky; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 5;
-  background: var(--bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
-  border: 1px solid var(--hair); border-radius: 26px;
-  padding: 8px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr); align-items: center; gap: 8px;
+  position: sticky; bottom: 0; z-index: 5;
+  margin: 4px calc(-1 * max(16px, env(safe-area-inset-right, 0px))) 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+  padding: 9px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  background: var(--bar); border-top: 1px solid var(--hair); border-radius: 24px 24px 0 0;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr); align-items: center; gap: 8px;
 }
 .lp-tbtn, .lp-side {
   height: 56px; padding: 0 4px; border-radius: 16px; border: 0; background: none;
@@ -222,6 +223,11 @@
   .lp-ab .lp-setnow { grid-column: 1 / -1; }
   .lp-ab + .lp-ab { margin-top: 6px; }
   .lp-transport { gap: 4px; }
+}
+/* Some phone apps float a menu over the page: carry the bar's color on below it, but never past the player. */
+@supports (overflow: clip) {
+  .lp-app { overflow: clip; }
+  .lp-transport { box-shadow: 0 120px 0 var(--bar); clip-path: inset(0 0 -240px 0 round 24px 24px 0 0); }
 }
 @media (min-width: 660px) {
   .lp-app { border-radius: 28px; }
@@ -330,6 +336,15 @@
     <p class="lp-hint" id="lp-markEmpty">자주 돌아갈 위치를 저장해 두세요. 이름을 눌러서 바꿀 수 있어요.</p>
   </section>
 
+  <footer class="lp-foot">
+    <p class="lp-privacy">
+      <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+      <span>파일은 이 기기 안에서만 열려요. 서버로 올라가지 않아요. 마지막에 연 파일, 구간, 북마크는 이 기기 브라우저에만 저장돼요.</span>
+    </p>
+    <p>컴퓨터 단축키: Space 재생/정지 · ←/→ 5초 이동 · A·B 구간 지정 · L 반복 켜기/끄기</p>
+    <p><button class="lp-linkbtn" id="lp-loadSample">샘플 음원 다시 열기</button></p>
+  </footer>
+
   <div class="lp-transport" role="group" aria-label="재생 컨트롤">
     <button class="lp-side lp-left lp-mono" id="lp-rateBadge" aria-label="속도 설정으로 이동">1.00x</button>
     <button class="lp-tbtn" id="lp-back" aria-label="5초 뒤로"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5v5h5M4.6 9.5A8.5 8.5 0 1 1 3.7 14"/></svg>−5초</button>
@@ -340,15 +355,6 @@
     <button class="lp-tbtn" id="lp-fwd" aria-label="5초 앞으로"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4.5v5h-5M19.4 9.5A8.5 8.5 0 1 0 20.3 14"/></svg>+5초</button>
     <button class="lp-side lp-right" id="lp-loopQuick" aria-pressed="false"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2.5l3.5 3.5L17 9.5M3.5 11.5V10a4 4 0 0 1 4-4h13M7 21.5L3.5 18 7 14.5M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></svg>A-B 반복</button>
   </div>
-
-  <footer class="lp-foot">
-    <p class="lp-privacy">
-      <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
-      <span>파일은 이 기기 안에서만 열려요. 서버로 올라가지 않아요. 마지막에 연 파일, 구간, 북마크는 이 기기 브라우저에만 저장돼요.</span>
-    </p>
-    <p>컴퓨터 단축키: Space 재생/정지 · ←/→ 5초 이동 · A·B 구간 지정 · L 반복 켜기/끄기</p>
-    <p><button class="lp-linkbtn" id="lp-loadSample">샘플 음원 다시 열기</button></p>
-  </footer>
 <audio id="lp-audio" preload="auto"></audio>
 <div class="lp-toast" id="lp-toast" role="status" hidden></div>
 <div class="lp-dropzone" id="lp-dropzone" hidden>여기에 놓으면 파일이 열려요</div>
