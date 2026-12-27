@@ -87,6 +87,20 @@
   border-radius: 999px; padding: 0 18px; font-size: 15px; font-weight: 600;
 }
 
+/* My songs */
+.lp-nowrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lp-nowrow .lp-fname { min-width: 0; }
+.lp-songsbtn { flex: none; background: var(--accent-soft); color: var(--accent); }
+.lp-songlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 316px; overflow-y: auto; }
+.lp-songlist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: center; }
+.lp-song {
+  display: flex; flex-direction: column; justify-content: center; gap: 1px; min-height: 56px; min-width: 0; padding: 7px 14px;
+  border: 0; border-radius: 12px; background: var(--surface-2); text-align: left;
+}
+.lp-song[aria-current="true"] { background: var(--accent-soft); color: var(--accent); }
+.lp-songname { max-width: 100%; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lp-songmeta { font-size: 13px; color: var(--muted); }
+
 /* Cards */
 .lp-card {
   background: var(--surface);
@@ -246,13 +260,24 @@
       <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5V4M7.5 8.5L12 4l4.5 4.5M4 15.5v2A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-2"/></svg>
       파일 열기
     </label>
-    <input class="lp-sr-only" type="file" id="lp-file" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg">
+    <input class="lp-sr-only" type="file" id="lp-file" multiple accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg">
   </header>
 
   <section class="lp-now" aria-live="polite">
-    <div class="lp-fname" id="lp-fname">불러오는 중…</div>
+    <div class="lp-nowrow">
+      <div class="lp-fname" id="lp-fname">불러오는 중…</div>
+      <button class="lp-btn lp-songsbtn" id="lp-songsBtn" aria-expanded="false" aria-controls="songs" hidden>
+        <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11M4 12h7M4 17h6M15 17.5V8l5-1.5v8.5"/><circle cx="12.8" cy="17.5" r="2.2"/><circle cx="17.8" cy="15" r="2.2"/></svg>
+        내 곡 <span class="lp-mono" id="lp-songsCount"></span>
+      </button>
+    </div>
     <div class="lp-fmeta" id="lp-fmeta"></div>
     <button class="lp-resume" id="lp-resume" hidden></button>
+  </section>
+
+  <section class="lp-card" id="lp-songs" aria-label="내 곡" hidden>
+    <ul class="lp-songlist" id="lp-songList"></ul>
+    <p class="lp-hint">한 번 연 파일은 여기에 담겨요. 곡마다 구간, 북마크, 듣던 위치를 따로 기억해요.</p>
   </section>
 
   <section class="lp-card" aria-label="파형">
@@ -339,7 +364,7 @@
   <footer class="lp-foot">
     <p class="lp-privacy">
       <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
-      <span>파일은 이 기기 안에서만 열려요. 서버로 올라가지 않아요. 마지막에 연 파일, 구간, 북마크는 이 기기 브라우저에만 저장돼요.</span>
+      <span>파일은 이 기기 안에서만 열려요. 서버로 올라가지 않아요. 내 곡에 담긴 파일, 구간, 북마크는 이 기기 브라우저에만 저장돼요.</span>
     </p>
     <p>컴퓨터 단축키: Space 재생/정지 · ←/→ 5초 이동 · A·B 구간 지정 · L 반복 켜기/끄기</p>
     <p><button class="lp-linkbtn" id="lp-loadSample">샘플 음원 다시 열기</button></p>
@@ -399,23 +424,85 @@
       r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
     });
   }
-  async function idbPut(v) {
+  // Songs opened on this device. 'list' holds the names; each file sits under its own key so the list stays quick to read.
+  let songs = [];
+  async function idbRun(mode, fn) {
+    const db = await idbOpen();
     try {
-      const db = await idbOpen();
-      await new Promise((res, rej) => { const tx = db.transaction('files', 'readwrite'); tx.objectStore('files').put(v, 'last'); tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); });
-    } catch (e) {}
+      return await new Promise((res, rej) => {
+        const tx = db.transaction('files', mode), r = fn(tx.objectStore('files'));
+        tx.oncomplete = () => res(r && r.result); tx.onerror = tx.onabort = () => rej(tx.error);
+      });
+    } finally { db.close(); }
   }
-  async function idbGet() {
+  const songKey = (name, size) => name + '|' + size;
+  async function songsLoad() {
     try {
-      const db = await idbOpen();
-      return await new Promise((res, rej) => { const r = db.transaction('files').objectStore('files').get('last'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-    } catch (e) { return null; }
+      songs = await idbRun('readonly', (st) => st.get('list')) || [];
+      const last = await idbRun('readonly', (st) => st.get('last')); // kept by the earlier one-file version
+      if (last && last.blob && await songAdd(last.blob, last.name || 'lesson.mp3')) await idbRun('readwrite', (st) => st.delete('last'));
+    } catch (e) {}
+    renderSongs();
+  }
+  async function songAdd(blob, name) {
+    const key = songKey(name, blob.size);
+    if (songs.some((x) => x.key === key)) return true;
+    const next = [{ key, name, size: blob.size, used: Date.now() }, ...songs];
+    try {
+      await idbRun('readwrite', (st) => { st.put(blob, 'song:' + key); st.put(next, 'list'); });
+      songs = next; renderSongs();
+      return true;
+    } catch (e) { return false; }
+  }
+  async function songOpen(key) {
+    const it = songs.find((x) => x.key === key);
+    let blob = null;
+    try { blob = await idbRun('readonly', (st) => st.get('song:' + key)); } catch (e) {}
+    if (!it || !blob) { toast('이 곡을 불러올 수 없어요. "파일 열기"로 다시 열어 주세요.'); return false; }
+    songUsed(key);
+    await loadSource(blob, it.name);
+    return true;
+  }
+  function songUsed(key) {
+    const it = songs.find((x) => x.key === key); if (!it) return;
+    it.used = Date.now();
+    idbRun('readwrite', (st) => { st.put(songs, 'list'); }).catch(() => {});
+  }
+  async function songRemove(key) {
+    const next = songs.filter((x) => x.key !== key);
+    try { await idbRun('readwrite', (st) => { st.delete('song:' + key); st.put(next, 'list'); }); } catch (e) { toast('목록에서 빼지 못했어요'); return; }
+    songs = next; renderSongs();
+    toast('목록에서 뺐어요. 같은 파일을 다시 열면 북마크도 그대로 있어요.');
+  }
+  function showSongs(on) {
+    on = on && songs.length > 0;
+    if (on) { saveFile(); renderSongs(); }
+    $('songs').hidden = !on; $('songsBtn').setAttribute('aria-expanded', String(on));
+  }
+  function renderSongs() {
+    $('songsBtn').hidden = !songs.length; $('songsCount').textContent = songs.length;
+    if (!songs.length) { $('songs').hidden = true; $('songsBtn').setAttribute('aria-expanded', 'false'); }
+    const ul = $('songList'); ul.textContent = '';
+    for (const it of songs) {
+      const li = document.createElement('li'), saved = lsGet('lp:file:' + it.key) || {}, now = it.key === S.key;
+      const b = document.createElement('button'); b.className = 'lp-song'; if (now) b.setAttribute('aria-current', 'true');
+      const n = document.createElement('span'); n.className = 'lp-songname'; n.textContent = it.name.replace(/\.[a-z0-9]{2,4}$/i, '');
+      const m = document.createElement('span'); m.className = 'lp-songmeta';
+      m.textContent = [now ? '지금 연 곡' : '', saved.pos > 5 ? fmt(saved.pos) + '까지 들음' : '', (saved.marks || []).length ? '북마크 ' + saved.marks.length : ''].filter(Boolean).join(' · ') || sizeText(it.size);
+      b.append(n, m);
+      b.onclick = () => { showSongs(false); if (it.key !== S.key) songOpen(it.key); };
+      const del = document.createElement('button'); del.className = 'lp-mdel'; del.innerHTML = '<svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+      del.setAttribute('aria-label', it.name + ' 목록에서 빼기'); del.onclick = () => songRemove(it.key);
+      li.append(b, del); ul.append(li);
+    }
   }
 
   // ---------- per-file state ----------
   function saveFile() {
     if (!S.key) return;
-    lsSet('lp:file:' + S.key, { A: S.A, B: S.B, loop: S.loop, gap: S.gap, marks: S.marks, pos: audio.currentTime || 0 });
+    // Until the new file is ready or has been played, its position is still the one from last time.
+    const pos = S.ready && audio.currentTime > 0 ? audio.currentTime : S.savedPos;
+    lsSet('lp:file:' + S.key, { A: S.A, B: S.B, loop: S.loop, gap: S.gap, marks: S.marks, pos });
   }
 
   // ---------- waveform peaks ----------
@@ -841,11 +928,12 @@
   }
   async function loadSource(blob, name, opts = {}) {
     const tok = ++S.token;
+    saveFile(); S.ready = false;
     cancelGap(); audio.pause();
     if (S.url) URL.revokeObjectURL(S.url);
     S.url = URL.createObjectURL(blob);
     S.name = name; S.isSample = !!opts.sample;
-    S.key = opts.sample ? 'sample' : name + '|' + blob.size;
+    S.key = opts.sample ? 'sample' : songKey(name, blob.size);
     const saved = lsGet('lp:file:' + S.key) || opts.defaults || {};
     S.A = saved.A ?? null; S.B = saved.B ?? null; S.loop = !!saved.loop; S.gap = saved.gap || 0;
     S.marks = Array.isArray(saved.marks) ? saved.marks.filter(m => isFinite(m.t)) : [];
@@ -855,10 +943,10 @@
     $('fname').textContent = opts.sample ? '샘플 연습곡 (예시)' : name;
     $('fmeta').textContent = opts.sample
       ? '예시로 만든 음원이에요. 오른쪽 위 "파일 열기"로 내 레슨 파일을 열어 보세요.'
-      : (opts.recent ? '최근에 연 파일 · ' : '') + sizeText(blob.size) + ' · 이 기기 안에서만 재생돼요';
+      : sizeText(blob.size) + ' · 이 기기 안에서만 재생돼요';
     $('resume').hidden = true;
     audio.src = S.url; audio.load();
-    renderAB(); renderMarks(); updatePlayBtn(); S.dirty = true;
+    renderAB(); renderMarks(); renderSongs(); updatePlayBtn(); S.dirty = true;
     if ('mediaSession' in navigator) {
       try { navigator.mediaSession.metadata = new MediaMetadata({ title: opts.sample ? '샘플 연습곡' : name, artist: '레슨 플레이어' }); } catch (e) {}
     }
@@ -866,6 +954,7 @@
     else computePeaks(blob, name, tok);
   }
   audio.addEventListener('loadedmetadata', () => {
+    S.ready = true;
     setRate(lsGet('lp:rate') || 1);
     normalizeAB(); renderAB();
     const p = S.savedPos;
@@ -887,11 +976,18 @@
     S.dirty = true;
   });
 
-  async function openFile(file) {
-    if (!file) return;
-    if (!/^audio\//.test(file.type) && !/\.(mp3|m4a|aac|wav|ogg|oga|flac)$/i.test(file.name)) { toast('오디오 파일(mp3 등)을 골라 주세요'); return; }
-    await loadSource(file, file.name);
-    if (file.size < 250e6) idbPut({ blob: file, name: file.name });
+  async function openFiles(list) {
+    const all = [...list], files = all.filter((f) => /^audio\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|oga|flac)$/i.test(f.name));
+    if (!all.length) return;
+    if (!files.length) { toast('오디오 파일(mp3 등)을 골라 주세요'); return; }
+    showSongs(false);
+    await loadSource(files[0], files[0].name);
+    let failed = 0;
+    for (const f of files.slice().reverse()) if (f.size >= 250e6 || !await songAdd(f, f.name)) failed++;
+    songUsed(songKey(files[0].name, files[0].size));
+    if (failed) toast('저장 공간이 부족하거나 파일이 커서 ' + failed + '곡은 목록에 담지 못했어요');
+    else if (files.length > 1) toast(files.length + '곡을 내 곡에 담았어요');
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   }
 
   // ---------- sample (synthesized on the device, no download) ----------
@@ -997,7 +1093,8 @@
   })();
 
   // ---------- controls ----------
-  $('file').addEventListener('change', (e) => { openFile(e.target.files[0]); e.target.value = ''; });
+  $('file').addEventListener('change', (e) => { openFiles(e.target.files); e.target.value = ''; });
+  $('songsBtn').onclick = () => showSongs($('songs').hidden);
   $('play').onclick = togglePlay;
   $('back').onclick = () => seek(audio.currentTime - 5);
   $('fwd').onclick = () => seek(audio.currentTime + 5);
@@ -1052,7 +1149,7 @@
   window.addEventListener('dragenter', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { dragDepth++; $('dropzone').hidden = false; } });
   window.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $('dropzone').hidden = true; });
   window.addEventListener('dragover', (e) => e.preventDefault());
-  window.addEventListener('drop', (e) => { e.preventDefault(); dragDepth = 0; $('dropzone').hidden = true; openFile(e.dataTransfer.files[0]); });
+  window.addEventListener('drop', (e) => { e.preventDefault(); dragDepth = 0; $('dropzone').hidden = true; openFiles(e.dataTransfer.files); });
 
   if ('mediaSession' in navigator) {
     const h = { play: () => play(), pause: () => pause(), seekbackward: () => seek(audio.currentTime - 5), seekforward: () => seek(audio.currentTime + 5) };
@@ -1079,9 +1176,10 @@
   setRate(lsGet('lp:rate') || 1);
   hqLoad().catch(() => {});
   (async () => {
-    const last = await idbGet();
-    if (last && last.blob) await loadSource(last.blob, last.name || 'lesson.mp3', { recent: true });
-    else await loadSample();
+    await songsLoad();
+    const last = songs.reduce((a, b) => (a && a.used >= b.used ? a : b), null);
+    if (last && await songOpen(last.key)) return;
+    await loadSample();
   })();
 })();
 </script>
