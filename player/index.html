@@ -160,12 +160,15 @@ button { cursor: pointer; }
 .waves { display: flex; gap: 4px; }
 .wavecol { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 /* Volume: 44px wide to touch, partly over the card's own padding */
-.vol { flex: none; width: 44px; margin-right: -12px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 9px; touch-action: none; cursor: ns-resize; -webkit-user-select: none; user-select: none; border-radius: 12px; }
-.vol[hidden] { display: none; }
-.vol .ico { flex: none; width: 18px; height: 18px; color: var(--muted); }
-.voltrack { position: relative; flex: 1; width: 6px; border-radius: 3px; background: var(--surface-2); background: color-mix(in srgb, var(--muted) 35%, transparent); }
+.volcol { flex: none; width: 44px; margin-right: -12px; display: flex; flex-direction: column; }
+.volcol[hidden] { display: none; }
+.vol { flex: 1; display: flex; justify-content: center; padding-top: 9px; touch-action: none; cursor: pointer; -webkit-user-select: none; user-select: none; border-radius: 12px; }
+/* Hangs below the waveform so the icon lines up with its bottom edge */
+.mute { flex: none; width: 44px; height: 44px; margin-bottom: -13px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 12px; background: none; color: var(--muted); }
+.mute .ico { width: 18px; height: 18px; }
+.voltrack { position: relative; width: 6px; border-radius: 3px; background: var(--surface-2); background: color-mix(in srgb, var(--muted) 35%, transparent); }
 .volfill { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 3px; background: var(--accent); }
-.volknob { position: absolute; left: 50%; width: 18px; height: 18px; margin: 0 0 -9px -9px; border-radius: 50%; background: var(--accent); }
+.volknob { position: absolute; z-index: 1; pointer-events: none; left: 50%; width: 18px; height: 18px; margin: 0 0 -9px -9px; border-radius: 50%; background: var(--accent); }
 .main-wrap { position: relative; }
 .mainwave { width: 100%; height: 132px; display: block; border-radius: 10px; background: var(--surface-2); touch-action: pan-y; cursor: crosshair; }
 .wstatus {
@@ -293,8 +296,8 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
   background: var(--accent-soft); color: var(--accent); opacity: .96; font-size: 18px; font-weight: 700;
 }
 
-.btn, .gear, .chip, .nudge, .setnow, .round, .mtime, .tbtn, .side, .play { transition: transform .25s, background-color .25s; }
-.btn:active, .gear:active, .chip:active, .nudge:active, .setnow:active, .round:active, .mtime:active, .tbtn:active, .side:active, .play:active { transform: scale(.95); }
+.btn, .gear, .mute, .chip, .nudge, .setnow, .round, .mtime, .tbtn, .side, .play { transition: transform .25s, background-color .25s; }
+.btn:active, .gear:active, .mute:active, .chip:active, .nudge:active, .setnow:active, .round:active, .mtime:active, .tbtn:active, .side:active, .play:active { transform: scale(.95); }
 
 @media (max-width: 480px) {
   .ab { grid-template-columns: auto 1fr auto auto; }
@@ -375,9 +378,11 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
           <div class="wstatus" id="wstatus" hidden></div>
         </div>
       </div>
-      <div class="vol" id="vol" role="slider" tabindex="0" aria-label="소리 크기" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
-        <div class="voltrack" id="volTrack"><i class="volfill" id="volFill"></i><i class="volknob" id="volKnob"></i></div>
-        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z"/><path id="volOn" d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.7a7.5 7.5 0 0 1 0 10.6"/><path id="volOff" d="M15.5 9.8l4.5 4.5M20 9.8l-4.5 4.5"/></svg>
+      <div class="volcol" id="volCol">
+        <div class="vol" id="vol" role="slider" tabindex="0" aria-label="소리 크기" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+          <div class="voltrack" id="volTrack"><i class="volfill" id="volFill"></i><i class="volknob" id="volKnob"></i></div>
+        </div>
+        <button class="mute" id="mute" aria-label="음소거" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z"/><path id="volOn" d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.7a7.5 7.5 0 0 1 0 10.6"/><path id="volOff" d="M15.5 9.8l4.5 4.5M20 9.8l-4.5 4.5"/></svg></button>
       </div>
     </div>
     <div class="row">
@@ -447,16 +452,21 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
       <span>파일은 이 기기 안에서만 열려요. 서버로 올라가지 않아요. 연 파일과 구간, 북마크는 이 기기 브라우저에만 저장돼요.</span>
     </p>
-    <p>컴퓨터 단축키: Space 재생/정지 · ←/→ <span id="keyStep">5</span>초 이동 · ,/. 속도 느리게/빠르게 · A·B 구간 지정 · L 반복 켜기/끄기</p>
+    <p>컴퓨터 단축키: Space 재생/정지 · ←/→ <span id="keyStep">5</span>초 이동 · ↑/↓ 소리 크기 · ,/. 속도 느리게/빠르게 · A·B 구간 지정 · L 반복 켜기/끄기</p>
     <div class="footend">
       <button class="linkbtn" id="loadSample">샘플 음원 다시 열기</button>
-      <button class="linkbtn" id="version" aria-label="버전 1.5, 바뀐 내용 보기" aria-expanded="false" aria-controls="changes">v1.5</button>
+      <button class="linkbtn" id="version" aria-label="버전 1.6, 바뀐 내용 보기" aria-expanded="false" aria-controls="changes">v1.6</button>
       <div class="openmenu songspop changes" id="changes" role="dialog" aria-label="바뀐 내용" hidden>
         <div class="card-head">
           <h2 class="songshead">바뀐 내용</h2>
           <button class="btn" id="changesClose">닫기</button>
         </div>
         <div class="changelist">
+          <h3>v1.6 <span>2026.12.27</span></h3>
+          <ul>
+            <li>↑/↓ 키로 소리 크기를 조절할 수 있어요</li>
+            <li>스피커 아이콘을 누르면 음소거돼요</li>
+          </ul>
           <h3>v1.5 <span>2026.12.27</span></h3>
           <ul>
             <li>파형 오른쪽 세로 바로 소리 크기를 조절할 수 있어요</li>
@@ -936,14 +946,14 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
   }
   // ---------- volume ----------
   // iPhones ignore audio.volume, so there the sound goes through the slow-down graph and is turned down in it.
-  const VOL = { v: 1, fixed: false };
+  const VOL = { v: 1, last: 1, fixed: false }; // last: where unmuting goes back to
   function applyVol() {
     const g = VOL.v * VOL.v; // squared, so the slider feels even to the ear
     // In the graph it is turned down at the very end, past the engine's delay, so it changes at once.
     const graph = HQ.state === 'ready';
     if (!VOL.fixed) audio.volume = graph ? 1 : g;
     if (graph) HQ.out.gain.setTargetAtTime(g, HQ.ctx.currentTime, 0.015);
-    $('vol').hidden = VOL.fixed && HQ.state === 'off'; // nothing here can change the volume
+    $('volCol').hidden = VOL.fixed && HQ.state === 'off'; // nothing here can change the volume
   }
   function setVol(v) {
     VOL.v = Math.round(clamp(v, 0, 1) * 100) / 100;
@@ -951,21 +961,22 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
     $('volFill').style.height = pct + '%'; $('volKnob').style.bottom = pct + '%';
     $('volOn').style.display = pct ? '' : 'none'; $('volOff').style.display = pct ? 'none' : '';
     $('vol').setAttribute('aria-valuenow', Math.round(pct));
+    $('mute').setAttribute('aria-pressed', String(!pct)); $('mute').setAttribute('aria-label', pct ? '음소거' : '음소거 풀기');
     applyVol(); lsSet('lp:vol', VOL.v);
   }
+  function keepVol() { if (VOL.v > 0) { VOL.last = Math.max(VOL.v, 0.3); lsSet('lp:volLast', VOL.last); } }
+  function stepVol(d) { keepVol(); setVol(VOL.v + d); }
+  function toggleMute() { if (VOL.v > 0) { VOL.last = VOL.v; lsSet('lp:volLast', VOL.last); setVol(0); } else setVol(VOL.last); }
   (function volume() {
     const c = $('vol'); let down = false;
     const go = (ev) => { const r = $('volTrack').getBoundingClientRect(); setVol((r.bottom - ev.clientY) / r.height); };
-    c.addEventListener('pointerdown', (ev) => { down = true; try { c.setPointerCapture(ev.pointerId); } catch (e) {} go(ev); });
+    c.addEventListener('pointerdown', (ev) => { down = true; keepVol(); try { c.setPointerCapture(ev.pointerId); } catch (e) {} go(ev); });
     c.addEventListener('pointermove', (ev) => { if (down) go(ev); });
+    $('mute').onclick = toggleMute;
     for (const t of ['pointerup', 'pointercancel']) c.addEventListener(t, () => { down = false; });
-    c.addEventListener('keydown', (e) => {
-      const d = e.key === 'ArrowUp' ? 0.05 : e.key === 'ArrowDown' ? -0.05 : 0;
-      if (d) { e.preventDefault(); setVol(VOL.v + d); }
-    });
     const probe = new Audio(); probe.volume = 0.5;
     const check = () => { VOL.fixed = probe.volume !== 0.5; applyVol(); };
-    const saved = lsGet('lp:vol');
+    const saved = lsGet('lp:vol'); VOL.last = clamp(Number(lsGet('lp:volLast')) || 1, 0.01, 1);
     VOL.fixed = probe.volume !== 0.5; setVol(saved == null ? 1 : Number(saved) || 0);
     setTimeout(check, 200); // some phones only drop the value a moment later
   })();
@@ -1342,6 +1353,7 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
     if (k === ' ') { e.preventDefault(); if (!e.repeat) togglePlay(); }
     else if (k === 'arrowleft') { e.preventDefault(); seek(audio.currentTime - S.step); }
     else if (k === 'arrowright') { e.preventDefault(); seek(audio.currentTime + S.step); }
+    else if ((k === 'arrowup' || k === 'arrowdown') && !$('volCol').hidden) { e.preventDefault(); stepVol(k === 'arrowup' ? 0.05 : -0.05); }
     else if (k === 'a') $('setA').click();
     else if (k === 'b') $('setB').click();
     else if (k === 'l') setLoop(!S.loop);
