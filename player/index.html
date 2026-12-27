@@ -265,6 +265,7 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
 .tbtn { width: 56px; font-variant-numeric: tabular-nums; }
 .tbtn .ico { width: 24px; height: 24px; }
 /* Skip reaction: the button lights up while its arrow turns and the number nudges that way */
+#back, #fwd { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } /* long press is ours */
 #back { --turn: -70deg; --nudge: -4px; }
 #fwd { --turn: 70deg; --nudge: 4px; }
 .tbtn[data-hit="1"] { animation: lp-hit1 .4s ease-out; }
@@ -490,13 +491,17 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
     <p>컴퓨터 단축키: Space 재생/정지 · ←/→ <span id="keyStep">5</span>초 이동 · ↑/↓ 소리 크기 · ,/. 속도 느리게/빠르게 · A·B 구간 지정 · L 반복 켜기/끄기</p>
     <div class="footend">
       <button class="linkbtn" id="loadSample">샘플 음원 다시 열기</button>
-      <button class="linkbtn" id="version" aria-label="버전 1.9, 바뀐 내용 보기" aria-expanded="false" aria-controls="changes">v1.9</button>
+      <button class="linkbtn" id="version" aria-label="버전 1.10, 바뀐 내용 보기" aria-expanded="false" aria-controls="changes">v1.10</button>
       <div class="openmenu songspop changes" id="changes" role="dialog" aria-label="바뀐 내용" hidden>
         <div class="card-head">
           <h2 class="songshead">바뀐 내용</h2>
           <button class="btn" id="changesClose">닫기</button>
         </div>
         <div class="changelist">
+          <h3>v1.10 <span>2026.12.27</span></h3>
+          <ul>
+            <li>앞뒤 이동 버튼을 누르고 있으면 계속 이동해요</li>
+          </ul>
           <h3>v1.9 <span>2026.12.27</span></h3>
           <ul>
             <li>속도와 소리 크기를 곡마다 따로 기억해요</li>
@@ -1362,8 +1367,33 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
   $('stepDown').onclick = () => setStep(Math.max(1, S.step - 1));
   $('stepUp').onclick = () => setStep(S.step + 1);
   setStep(lsGet('lp:step'));
-  $('back').onclick = () => skip(-1);
-  $('fwd').onclick = () => skip(1);
+  // A tap moves once; holding the button keeps moving until it is let go or the song ends.
+  const HOLD_AFTER = 400, HOLD_EVERY = 200;
+  for (const [id, dir] of [['back', -1], ['fwd', 1]]) {
+    const el = $(id); let timer = 0, held = false;
+    const stop = () => { clearTimeout(timer); timer = 0; };
+    const again = () => {
+      held = true; skip(dir);
+      timer = (dir < 0 ? audio.currentTime > 0 : audio.currentTime < D()) ? setTimeout(again, HOLD_EVERY) : 0;
+    };
+    el.addEventListener('pointerdown', (e) => {
+      if (!e.isPrimary || e.button) return;
+      stop(); held = false; timer = setTimeout(again, HOLD_AFTER);
+      try { el.setPointerCapture(e.pointerId); } catch (err) {} // a finger that slips a little keeps going
+    });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, stop);
+    window.addEventListener('blur', stop);
+    document.addEventListener('visibilitychange', stop);
+    el.addEventListener('contextmenu', (e) => e.preventDefault()); // phones open one on a long press
+    el.onclick = (e) => { if (held && e.detail) held = false; else skip(dir); }; // letting go after a hold is not one more tap
+  }
+  // Held arrow keys repeat at the speed of the keyboard, far too fast: keep them at the pace of the buttons.
+  let keySkipAt = 0;
+  function keySkip(e, dir) {
+    e.preventDefault();
+    if (e.repeat && e.timeStamp - keySkipAt < HOLD_EVERY - 10) return;
+    keySkipAt = e.timeStamp; skip(dir);
+  }
   $('setA').onclick = () => { const w = hasRegion(); S.A = heard(); if (S.B != null && S.B <= S.A) S.B = null; regionChanged(w); };
   $('setB').onclick = () => {
     const w = hasRegion();
@@ -1418,8 +1448,8 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
     if (!keyForUs(e)) return;
     const k = keyName(e);
     if (k === ' ') { e.preventDefault(); if (!e.repeat) togglePlay(); }
-    else if (k === 'arrowleft') { e.preventDefault(); skip(-1); }
-    else if (k === 'arrowright') { e.preventDefault(); skip(1); }
+    else if (k === 'arrowleft') keySkip(e, -1);
+    else if (k === 'arrowright') keySkip(e, 1);
     else if ((k === 'arrowup' || k === 'arrowdown') && !$('volCol').hidden) { e.preventDefault(); stepVol(k === 'arrowup' ? 0.05 : -0.05); }
     else if (k === 'a') $('setA').click();
     else if (k === 'b') $('setB').click();
