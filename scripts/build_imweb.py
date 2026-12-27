@@ -48,8 +48,7 @@ for a, b in [("'#zoomChips .chip'", "'#lp-zoomChips .lp-chip'"),
              ("inp.id = 'mark-' + i", "inp.id = 'lp-mark-' + i"),
              ("<svg class=\"ico\"", "<svg class=\"lp-ico\""),
              ("cs = getComputedStyle(document.documentElement)", "cs = getComputedStyle(document.querySelector('.lp-app'))"),
-             ("if (e.target.closest('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;",
-              "if (e.target.closest('input, textarea, select, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;\n    if (e.target !== document.body && !e.target.closest('.lp-app')) return;")]:
+             ("altKey) return false;\n    return true;", "altKey) return false;\n    return e.target === document.body || !!e.target.closest('.lp-app');")]:
     assert a in js, a
     js = js.replace(a, b)
 

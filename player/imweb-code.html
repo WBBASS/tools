@@ -1139,11 +1139,19 @@
   };
   $('loadSample').onclick = loadSample;
 
+  // Space and the arrows always drive playback, even right after using the speed slider, a switch or a button.
+  // Only a field being typed in keeps its keys.
+  const TYPING = 'input:not([type=range], [type=checkbox], [type=file]), textarea, select, [contenteditable]';
+  const keyForUs = (e) => {
+    if (e.target.closest(TYPING) || e.metaKey || e.ctrlKey || e.altKey) return false;
+    return e.target === document.body || !!e.target.closest('.lp-app');
+  };
+  // Some browsers press the focused button when Space is let go.
+  document.addEventListener('keyup', (e) => { if (e.key === ' ' && keyForUs(e)) e.preventDefault(); });
   document.addEventListener('keydown', (e) => {
-    if (e.target.closest('input, textarea, select, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.target !== document.body && !e.target.closest('.lp-app')) return;
+    if (!keyForUs(e)) return;
     const k = e.key.toLowerCase();
-    if (k === ' ' && !e.target.closest('button')) { e.preventDefault(); togglePlay(); }
+    if (k === ' ') { e.preventDefault(); if (!e.repeat) togglePlay(); }
     else if (k === 'arrowleft') { e.preventDefault(); seek(audio.currentTime - 5); }
     else if (k === 'arrowright') { e.preventDefault(); seek(audio.currentTime + 5); }
     else if (k === 'a') $('setA').click();
