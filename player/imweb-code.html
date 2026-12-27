@@ -97,8 +97,11 @@
 .lp-openitem .lp-tile { width: 28px; height: 28px; border-radius: 9px; }
 .lp-openitem .lp-ico { width: 16px; height: 16px; }
 .lp-openitem:active { background: var(--surface-2); }
-.lp-songshead { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.03em; }
-.lp-songlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 316px; overflow-y: auto; }
+/* Same popup as the menu, as wide as the player */
+.lp-songspop { width: 100%; padding: 14px; gap: 10px; }
+.lp-songspop .lp-hint { padding: 0 2px; }
+.lp-songshead { padding-left: 2px; margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.03em; }
+.lp-songlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: min(316px, 50vh); overflow-y: auto; }
 .lp-songlist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: center; }
 .lp-song {
   display: flex; flex-direction: column; justify-content: center; gap: 1px; min-height: 56px; min-width: 0; padding: 7px 14px;
@@ -278,21 +281,20 @@
         연습하던 곡 열기
       </button>
     </div>
+    <div class="lp-openmenu lp-songspop" id="lp-songs" role="dialog" aria-label="연습하던 곡" hidden>
+      <div class="lp-card-head">
+        <h2 class="lp-songshead">연습하던 곡</h2>
+        <button class="lp-btn" id="lp-songsClose">닫기</button>
+      </div>
+      <ul class="lp-songlist" id="lp-songList"></ul>
+      <p class="lp-hint">한 번 연 파일은 여기에 담겨요. 곡마다 구간, 북마크, 듣던 위치를 따로 기억해요.</p>
+    </div>
   </header>
 
   <section class="lp-now" aria-live="polite">
     <div class="lp-fname" id="lp-fname">불러오는 중…</div>
     <div class="lp-fmeta" id="lp-fmeta"></div>
     <button class="lp-resume" id="lp-resume" hidden></button>
-  </section>
-
-  <section class="lp-card" id="lp-songs" aria-label="연습하던 곡" hidden>
-    <div class="lp-card-head">
-      <h2 class="lp-songshead">연습하던 곡</h2>
-      <button class="lp-btn" id="lp-songsClose">닫기</button>
-    </div>
-    <ul class="lp-songlist" id="lp-songList"></ul>
-    <p class="lp-hint">한 번 연 파일은 여기에 담겨요. 곡마다 구간, 북마크, 듣던 위치를 따로 기억해요.</p>
   </section>
 
   <section class="lp-card" aria-label="파형">
@@ -1114,8 +1116,11 @@
   $('openNew').onclick = () => { showMenu(false); $('file').click(); };
   $('openSongs').onclick = () => { showMenu(false); showSongs(true); };
   $('songsClose').onclick = () => showSongs(false);
-  document.addEventListener('pointerdown', (e) => { if (!$('openMenu').hidden && !$('openMenu').contains(e.target) && !$('openBtn').contains(e.target)) showMenu(false); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('openMenu').hidden) { showMenu(false); $('openBtn').focus(); } });
+  document.addEventListener('pointerdown', (e) => {
+    if (!$('openMenu').hidden && !$('openMenu').contains(e.target) && !$('openBtn').contains(e.target)) showMenu(false);
+    if (!$('songs').hidden && !$('songs').contains(e.target)) showSongs(false);
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !($('openMenu').hidden && $('songs').hidden)) { showMenu(false); showSongs(false); $('openBtn').focus(); } });
   $('play').onclick = togglePlay;
   $('back').onclick = () => seek(audio.currentTime - 5);
   $('fwd').onclick = () => seek(audio.currentTime + 5);
