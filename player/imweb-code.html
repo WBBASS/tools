@@ -18,7 +18,7 @@
   --accent-ink: #ffffff;
   --accent-soft: #e3f0f2;
   --grad: linear-gradient(180deg, #0f4c5c, #2a8aa0);
-  --bar: #dcebee;
+  --bar: #dcebee; --pop: #ffffff;
   --hair: rgba(15, 76, 92, 0.14);
   --wave: #b3c8ce;
   --loop: #c97c0a;
@@ -63,7 +63,7 @@
 .lp-ico { display: block; flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Header */
-.lp-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lp-top { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .lp-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .lp-brand h1 { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: -.03em; }
 .lp-apptile { flex: none; width: 46px; height: 46px; border-radius: 14px; background: var(--grad); color: var(--accent-ink); display: grid; place-items: center; }
@@ -87,10 +87,17 @@
   border-radius: 999px; padding: 0 18px; font-size: 15px; font-weight: 600;
 }
 
-/* My songs */
-.lp-nowrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.lp-nowrow .lp-fname { min-width: 0; }
-.lp-songsbtn { flex: none; background: var(--accent-soft); color: var(--accent); }
+/* Open menu and songs */
+.lp-openmenu {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 10; width: min(300px, 100%);
+  padding: 8px; border-radius: 20px; background: var(--pop); box-shadow: 0 0 0 1px var(--hair), 0 12px 32px rgba(10, 40, 50, 0.24);
+  display: flex; flex-direction: column; gap: 4px; animation: lp-toast-in .25s ease-out;
+}
+.lp-openitem { display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 8px 10px; border: 0; border-radius: 14px; background: none; text-align: left; }
+.lp-openitem:active { background: var(--surface-2); }
+.lp-opentext { min-width: 0; font-size: 13px; color: var(--muted); }
+.lp-opentext b { display: block; font-size: 16px; font-weight: 700; color: var(--ink); }
+.lp-songshead { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.03em; }
 .lp-songlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 316px; overflow-y: auto; }
 .lp-songlist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: center; }
 .lp-song {
@@ -256,26 +263,34 @@
       <span class="lp-apptile"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5v11M12 9v6M16 4v16M20 10v4"/></svg></span>
       <h1>레슨 플레이어</h1>
     </div>
-    <label class="lp-btn lp-btn-primary" for="lp-file">
+    <button class="lp-btn lp-btn-primary" id="lp-openBtn" aria-expanded="false" aria-controls="openMenu">
       <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5V4M7.5 8.5L12 4l4.5 4.5M4 15.5v2A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-2"/></svg>
       파일 열기
-    </label>
-    <input class="lp-sr-only" type="file" id="lp-file" multiple accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg">
+    </button>
+    <input class="lp-sr-only" type="file" id="lp-file" tabindex="-1" aria-hidden="true" multiple accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg">
+    <div class="lp-openmenu" id="lp-openMenu" hidden>
+      <button class="lp-openitem" id="lp-openNew">
+        <span class="lp-tile"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+        <span class="lp-opentext"><b>새 파일 열기</b><span>이 기기에 있는 mp3를 골라요</span></span>
+      </button>
+      <button class="lp-openitem" id="lp-openSongs">
+        <span class="lp-tile"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11M4 12h7M4 17h6M15 17.5V8l5-1.5v8.5"/><circle cx="12.8" cy="17.5" r="2.2"/><circle cx="17.8" cy="15" r="2.2"/></svg></span>
+        <span class="lp-opentext"><b>연습하던 곡 열기</b><span>전에 연 <span id="lp-songsCount"></span>곡에서 골라요</span></span>
+      </button>
+    </div>
   </header>
 
   <section class="lp-now" aria-live="polite">
-    <div class="lp-nowrow">
-      <div class="lp-fname" id="lp-fname">불러오는 중…</div>
-      <button class="lp-btn lp-songsbtn" id="lp-songsBtn" aria-expanded="false" aria-controls="songs" hidden>
-        <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11M4 12h7M4 17h6M15 17.5V8l5-1.5v8.5"/><circle cx="12.8" cy="17.5" r="2.2"/><circle cx="17.8" cy="15" r="2.2"/></svg>
-        내 곡 <span class="lp-mono" id="lp-songsCount"></span>
-      </button>
-    </div>
+    <div class="lp-fname" id="lp-fname">불러오는 중…</div>
     <div class="lp-fmeta" id="lp-fmeta"></div>
     <button class="lp-resume" id="lp-resume" hidden></button>
   </section>
 
-  <section class="lp-card" id="lp-songs" aria-label="내 곡" hidden>
+  <section class="lp-card" id="lp-songs" aria-label="연습하던 곡" hidden>
+    <div class="lp-card-head">
+      <h2 class="lp-songshead">연습하던 곡</h2>
+      <button class="lp-btn" id="lp-songsClose">닫기</button>
+    </div>
     <ul class="lp-songlist" id="lp-songList"></ul>
     <p class="lp-hint">한 번 연 파일은 여기에 담겨요. 곡마다 구간, 북마크, 듣던 위치를 따로 기억해요.</p>
   </section>
@@ -364,7 +379,7 @@
   <footer class="lp-foot">
     <p class="lp-privacy">
       <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
-      <span>파일은 이 기기 안에서만 열려요. 서버로 올라가지 않아요. 내 곡에 담긴 파일, 구간, 북마크는 이 기기 브라우저에만 저장돼요.</span>
+      <span>파일은 이 기기 안에서만 열려요. 서버로 올라가지 않아요. 연 파일과 구간, 북마크는 이 기기 브라우저에만 저장돼요.</span>
     </p>
     <p>컴퓨터 단축키: Space 재생/정지 · ←/→ 5초 이동 · A·B 구간 지정 · L 반복 켜기/끄기</p>
     <p><button class="lp-linkbtn" id="lp-loadSample">샘플 음원 다시 열기</button></p>
@@ -477,11 +492,12 @@
   function showSongs(on) {
     on = on && songs.length > 0;
     if (on) { saveFile(); renderSongs(); }
-    $('songs').hidden = !on; $('songsBtn').setAttribute('aria-expanded', String(on));
+    $('songs').hidden = !on;
   }
+  function showMenu(on) { $('openMenu').hidden = !on; $('openBtn').setAttribute('aria-expanded', String(on)); }
   function renderSongs() {
-    $('songsBtn').hidden = !songs.length; $('songsCount').textContent = songs.length;
-    if (!songs.length) { $('songs').hidden = true; $('songsBtn').setAttribute('aria-expanded', 'false'); }
+    $('songsCount').textContent = songs.length;
+    if (!songs.length) $('songs').hidden = true;
     const ul = $('songList'); ul.textContent = '';
     for (const it of songs) {
       const li = document.createElement('li'), saved = lsGet('lp:file:' + it.key) || {}, now = it.key === S.key;
@@ -986,7 +1002,7 @@
     for (const f of files.slice().reverse()) if (f.size >= 250e6 || !await songAdd(f, f.name)) failed++;
     songUsed(songKey(files[0].name, files[0].size));
     if (failed) toast('저장 공간이 부족하거나 파일이 커서 ' + failed + '곡은 목록에 담지 못했어요');
-    else if (files.length > 1) toast(files.length + '곡을 내 곡에 담았어요');
+    else if (files.length > 1) toast(files.length + '곡을 연습하던 곡에 담았어요');
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   }
 
@@ -1094,7 +1110,13 @@
 
   // ---------- controls ----------
   $('file').addEventListener('change', (e) => { openFiles(e.target.files); e.target.value = ''; });
-  $('songsBtn').onclick = () => showSongs($('songs').hidden);
+  // With nothing opened before there is only one choice, so go straight to the file picker.
+  $('openBtn').onclick = () => { if (songs.length) showMenu($('openMenu').hidden); else $('file').click(); };
+  $('openNew').onclick = () => { showMenu(false); $('file').click(); };
+  $('openSongs').onclick = () => { showMenu(false); showSongs(true); };
+  $('songsClose').onclick = () => showSongs(false);
+  document.addEventListener('pointerdown', (e) => { if (!$('openMenu').hidden && !$('openMenu').contains(e.target) && !$('openBtn').contains(e.target)) showMenu(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('openMenu').hidden) { showMenu(false); $('openBtn').focus(); } });
   $('play').onclick = togglePlay;
   $('back').onclick = () => seek(audio.currentTime - 5);
   $('fwd').onclick = () => seek(audio.currentTime + 5);
