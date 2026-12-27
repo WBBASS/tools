@@ -27,6 +27,7 @@ css = css.replace('body {\n  background: var(--bg);', '.lp-app {\n  background: 
 css = css.replace('button, input, label { font: inherit; color: inherit; }',
                   ':where(.lp-app) :where(button, input, label) { font: inherit; color: inherit; margin: 0; text-transform: none; letter-spacing: normal; box-shadow: none; }\n'
                   ':where(.lp-app) :where(h1, h2, p, ul) { margin: 0; padding: 0; }')
+assert '\nbutton { cursor: pointer; }' in css, 'button rule'
 css = css.replace('button { cursor: pointer; }', '.lp-app button { cursor: pointer; }')
 css = css.replace(':focus-visible {', '.lp-app :focus-visible {')
 css = css.replace('input[type="range"] {', '.lp-app input[type="range"] {')
