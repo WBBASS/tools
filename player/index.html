@@ -420,7 +420,7 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
   const S = {
     key: null, name: '', isSample: false, url: null, token: 0,
     peaks: null, peaksDone: false,
-    A: null, B: null, loop: false, marks: [], savedPos: 0, restore: null,
+    A: null, B: null, loop: false, marks: [], savedPos: 0, restore: null, picked: false,
     zoom: 'all', v0: 0, dragging: false,
     dirty: true, lastSave: 0, rate: 1
   };
@@ -725,7 +725,10 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
     if (audio.currentTime >= S.B - 0.02) jumpToA();
   }
   function play() {
-    if (S.loop && hasRegion() && (audio.currentTime < S.A - 0.05 || audio.currentTime >= S.B - 0.02)) audio.currentTime = S.A;
+    // A looped part starts from A each time, unless a spot inside it was picked while stopped.
+    const inside = audio.currentTime >= S.A - 0.05 && audio.currentTime < S.B - 0.02;
+    if (S.loop && hasRegion() && !(S.picked && inside)) { audio.currentTime = S.A; if (S.restore != null) S.restore = S.A; S.dirty = true; }
+    S.picked = false;
     hqWake();
     audio.play().catch(() => toast('재생할 수 없어요. 오디오 파일인지 확인해 주세요.'));
   }
@@ -733,7 +736,7 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
     if (audio.paused) play(); else pause();
   }
   function seek(t) {
-    S.restore = null;
+    S.restore = null; S.picked = audio.paused;
     audio.currentTime = clamp(t, 0, D() || 0);
     ensureVisible(audio.currentTime, false);
     S.dirty = true;
@@ -750,7 +753,7 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
     }
   }
   function regionChanged(wasComplete) {
-    normalizeAB();
+    normalizeAB(); S.picked = false;
     if (!wasComplete && hasRegion()) S.loop = true;
     if (!hasRegion()) S.loop = false;
     saveFile(); renderAB(); S.dirty = true;
@@ -950,7 +953,7 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
     const saved = lsGet('lp:file:' + S.key) || opts.defaults || {};
     S.A = saved.A ?? null; S.B = saved.B ?? null; S.loop = !!saved.loop;
     S.marks = Array.isArray(saved.marks) ? saved.marks.filter(m => isFinite(m.t)) : [];
-    S.savedPos = saved.pos || 0; S.restore = null;
+    S.savedPos = saved.pos || 0; S.restore = null; S.picked = false;
     S.peaks = null; S.peaksDone = false; S.v0 = 0;
     setZoom('all');
     $('fname').textContent = opts.sample ? '샘플 연습곡 (예시)' : name;
