@@ -1046,19 +1046,22 @@
   }
   (function mainPointer() {
     const c = $('main'); let mode = null, startX = 0, startT = 0, wasComplete = false;
+    // Which of the A/B bars the pointer is on, if any.
+    const edgeAt = (x) => {
+      const [s, e] = viewWin(), r = c.getBoundingClientRect();
+      const near = (tt) => tt != null && Math.abs(r.left + (tt - s) / (e - s) * r.width - x) < 16;
+      return near(S.B) ? 'B' : near(S.A) ? 'A' : null;
+    };
     c.addEventListener('pointerdown', (ev) => {
       if (!D()) return;
-      const [s, e] = viewWin(), r = c.getBoundingClientRect();
-      const t = xToT(c, ev.clientX, s, e), px = (tt) => r.left + (tt - s) / (e - s) * r.width;
+      const [s, e] = viewWin(), t = xToT(c, ev.clientX, s, e);
       startX = ev.clientX; startT = t; wasComplete = hasRegion();
-      mode = 'pending';
-      const near = (tt) => tt != null && Math.abs(px(tt) - ev.clientX) < 16;
-      if (near(S.B)) mode = 'B'; else if (near(S.A)) mode = 'A';
+      mode = edgeAt(ev.clientX) || 'pending';
       S.dragging = true;
       try { c.setPointerCapture(ev.pointerId); } catch (e2) {}
     });
     c.addEventListener('pointermove', (ev) => {
-      if (!mode) return;
+      if (!mode) { c.style.cursor = edgeAt(ev.clientX) ? 'ew-resize' : ''; return; }
       const [s, e] = viewWin(), t = xToT(c, ev.clientX, s, e);
       if (mode === 'pending' && Math.abs(ev.clientX - startX) > 8) mode = 'region';
       if (mode === 'region') { S.A = Math.min(startT, t); S.B = Math.max(startT, t); }
