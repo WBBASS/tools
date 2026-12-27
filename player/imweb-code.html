@@ -298,6 +298,12 @@
 .lp-btn, .lp-gear, .lp-mute, .lp-chip, .lp-nudge, .lp-setnow, .lp-round, .lp-mtime, .lp-tbtn, .lp-side, .lp-play { transition: transform .25s, background-color .25s; }
 .lp-btn:active, .lp-gear:active, .lp-mute:active, .lp-chip:active, .lp-nudge:active, .lp-setnow:active, .lp-round:active, .lp-mtime:active, .lp-tbtn:active, .lp-side:active, .lp-play:active { transform: scale(.95); }
 
+/* Wide screens: four equal buttons, evenly spaced around play */
+@media (min-width: 481px) {
+  .lp-transport { grid-template-columns: 84px 84px auto 84px 84px; justify-content: center; gap: 16px; }
+  .lp-tbtn, .lp-side { width: 100%; height: 64px; padding: 0; font-size: 13px; }
+  .lp-tbtn .lp-ico, .lp-side .lp-ico { width: 26px; height: 26px; }
+}
 @media (max-width: 480px) {
   .lp-ab { gap: 6px; }
   .lp-ab .lp-nudge, .lp-ab .lp-setnow { padding: 0 8px; }
@@ -467,13 +473,17 @@
     <p>컴퓨터 단축키: Space 재생/정지 · ←/→ <span id="lp-keyStep">5</span>초 이동 · 0 또는 Home 맨 처음으로 · ↑/↓ 소리 크기 · ,/. 속도 느리게/빠르게 · A·B 구간 지정 · L 반복 켜기/끄기</p>
     <div class="lp-footend">
       <button class="lp-linkbtn" id="lp-loadSample">샘플 음원 다시 열기</button>
-      <button class="lp-linkbtn" id="lp-version" aria-label="버전 1.12, 바뀐 내용 보기" aria-expanded="false" aria-controls="lp-changes">v1.12</button>
+      <button class="lp-linkbtn" id="lp-version" aria-label="버전 1.13, 바뀐 내용 보기" aria-expanded="false" aria-controls="lp-changes">v1.13</button>
       <div class="lp-openmenu lp-songspop lp-changes" id="lp-changes" role="dialog" aria-label="바뀐 내용" hidden>
         <div class="lp-card-head">
           <h2 class="lp-songshead">바뀐 내용</h2>
           <button class="lp-btn" id="lp-changesClose">닫기</button>
         </div>
         <div class="lp-changelist">
+          <h3>v1.13 <span>2026.12.27</span></h3>
+          <ul>
+            <li>컴퓨터에서 아래 재생바 버튼들의 크기와 간격이 같아졌어요</li>
+          </ul>
           <h3>v1.12 <span>2026.12.27</span></h3>
           <ul>
             <li>키보드 0 또는 Home 키로 맨 처음으로 갈 수 있어요</li>
