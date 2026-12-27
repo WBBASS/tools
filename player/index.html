@@ -97,6 +97,19 @@ button { cursor: pointer; }
 }
 .btn .ico { width: 18px; height: 18px; }
 .btn-primary { padding: 0 18px; border-radius: 999px; background: var(--grad); color: var(--accent-ink); font-size: 15px; }
+/* These look 36px tall, but the clear border keeps the 44px touch area */
+.topbtns { flex: none; display: flex; align-items: center; gap: 2px; margin-right: -4px; }
+.topbtns .btn-primary, .gear { border: 4px solid transparent; background-clip: padding-box; background-origin: padding-box; }
+.topbtns .btn-primary { padding: 0 13px; font-size: 14px; gap: 5px; }
+.topbtns .btn-primary .ico { width: 15px; height: 15px; }
+.gear { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 999px; background-color: var(--surface-2); color: var(--ink); }
+.gear .ico { width: 19px; height: 19px; }
+@media (max-width: 380px) {
+  .top { gap: 4px; }
+  .topbtns .btn-primary { padding: 0 11px; }
+}
+.setline { display: flex; align-items: baseline; justify-content: space-between; padding: 0 2px; font-size: 15px; font-weight: 600; }
+.setline b { font-size: 22px; font-weight: 700; }
 
 /* Now playing */
 .now { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 2px 2px 0; }
@@ -271,8 +284,8 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
   background: var(--accent-soft); color: var(--accent); opacity: .96; font-size: 18px; font-weight: 700;
 }
 
-.btn, .chip, .nudge, .setnow, .round, .mtime, .tbtn, .side, .play { transition: transform .25s, background-color .25s; }
-.btn:active, .chip:active, .nudge:active, .setnow:active, .round:active, .mtime:active, .tbtn:active, .side:active, .play:active { transform: scale(.95); }
+.btn, .gear, .chip, .nudge, .setnow, .round, .mtime, .tbtn, .side, .play { transition: transform .25s, background-color .25s; }
+.btn:active, .gear:active, .chip:active, .nudge:active, .setnow:active, .round:active, .mtime:active, .tbtn:active, .side:active, .play:active { transform: scale(.95); }
 
 @media (max-width: 480px) {
   .ab { grid-template-columns: auto 1fr auto auto; }
@@ -299,10 +312,13 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
       <span class="apptile"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5v11M12 9v6M16 4v16M20 10v4"/></svg></span>
       <h1>레슨 플레이어</h1>
     </div>
-    <button class="btn btn-primary" id="openBtn" aria-expanded="false" aria-controls="openMenu">
-      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5V4M7.5 8.5L12 4l4.5 4.5M4 15.5v2A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-2"/></svg>
-      파일 열기
-    </button>
+    <div class="topbtns">
+      <button class="btn btn-primary" id="openBtn" aria-expanded="false" aria-controls="openMenu">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5V4M7.5 8.5L12 4l4.5 4.5M4 15.5v2A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-2"/></svg>
+        파일 열기
+      </button>
+      <button class="gear" id="setBtn" aria-label="설정" aria-expanded="false" aria-controls="settings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.2 5.3L10.4 2.7L13.6 2.7L13.8 5.3L15.4 6.0L17.4 4.3L19.7 6.6L18.0 8.6L18.7 10.2L21.3 10.4L21.3 13.6L18.7 13.8L18.0 15.4L19.7 17.4L17.4 19.7L15.4 18.0L13.8 18.7L13.6 21.3L10.4 21.3L10.2 18.7L8.6 18.0L6.6 19.7L4.3 17.4L6.0 15.4L5.3 13.8L2.7 13.6L2.7 10.4L5.3 10.2L6.0 8.6L4.3 6.6L6.6 4.3L8.6 6.0z"/><circle cx="12" cy="12" r="2.8"/></svg></button>
+    </div>
     <input class="sr-only" type="file" id="file" tabindex="-1" aria-hidden="true" multiple accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg">
     <div class="openmenu" id="openMenu" hidden>
       <button class="openitem" id="openNew">
@@ -320,6 +336,18 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
         <button class="btn" id="songsClose">닫기</button>
       </div>
       <ul class="songlist" id="songList"></ul>
+    </div>
+    <div class="openmenu songspop" id="settings" role="dialog" aria-label="설정" hidden>
+      <div class="card-head">
+        <h2 class="songshead">설정</h2>
+        <button class="btn" id="setClose">닫기</button>
+      </div>
+      <div class="setline"><span>이동 시간</span><b class="mono" id="stepVal">5초</b></div>
+      <div class="raterow">
+        <button class="round" id="stepDown" aria-label="이동 시간 1초 줄이기"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+        <input type="range" id="step" min="1" max="10" step="1" value="5" aria-label="앞뒤로 이동하는 시간(초)">
+        <button class="round" id="stepUp" aria-label="이동 시간 1초 늘리기"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button>
+      </div>
     </div>
   </header>
 
@@ -402,16 +430,20 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
       <span>파일은 이 기기 안에서만 열려요. 서버로 올라가지 않아요. 연 파일과 구간, 북마크는 이 기기 브라우저에만 저장돼요.</span>
     </p>
-    <p>컴퓨터 단축키: Space 재생/정지 · ←/→ 5초 이동 · A·B 구간 지정 · L 반복 켜기/끄기</p>
+    <p>컴퓨터 단축키: Space 재생/정지 · ←/→ <span id="keyStep">5</span>초 이동 · A·B 구간 지정 · L 반복 켜기/끄기</p>
     <div class="footend">
       <button class="linkbtn" id="loadSample">샘플 음원 다시 열기</button>
-      <button class="linkbtn" id="version" aria-label="버전 1.1, 바뀐 내용 보기" aria-expanded="false" aria-controls="changes">v1.1</button>
+      <button class="linkbtn" id="version" aria-label="버전 1.2, 바뀐 내용 보기" aria-expanded="false" aria-controls="changes">v1.2</button>
       <div class="openmenu songspop changes" id="changes" role="dialog" aria-label="바뀐 내용" hidden>
         <div class="card-head">
           <h2 class="songshead">바뀐 내용</h2>
           <button class="btn" id="changesClose">닫기</button>
         </div>
         <div class="changelist">
+          <h3>v1.2 <span>2026.12.27</span></h3>
+          <ul>
+            <li>톱니바퀴(설정)에서 앞뒤로 이동하는 시간을 1초부터 10초까지 정할 수 있어요</li>
+          </ul>
           <h3>v1.1 <span>2026.12.27</span></h3>
           <ul>
             <li>버전 번호를 누르면 바뀐 내용이 보여요</li>
@@ -432,12 +464,12 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
 
   <div class="transport" role="group" aria-label="재생 컨트롤">
     <button class="side left mono" id="rateBadge" aria-label="속도 설정으로 이동">1.00x</button>
-    <button class="tbtn" id="back" aria-label="5초 뒤로"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5v5h5M4.6 9.5A8.5 8.5 0 1 1 3.7 14"/></svg>−5초</button>
+    <button class="tbtn" id="back" aria-label="5초 뒤로"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5v5h5M4.6 9.5A8.5 8.5 0 1 1 3.7 14"/></svg><span id="backText">−5초</span></button>
     <button class="play" id="play" aria-label="재생">
       <span id="icoPlay"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
       <span id="icoPause" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.5h2v13H7zM15 5.5h2v13h-2z"/></svg></span>
     </button>
-    <button class="tbtn" id="fwd" aria-label="5초 앞으로"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4.5v5h-5M19.4 9.5A8.5 8.5 0 1 0 20.3 14"/></svg>+5초</button>
+    <button class="tbtn" id="fwd" aria-label="5초 앞으로"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4.5v5h-5M19.4 9.5A8.5 8.5 0 1 0 20.3 14"/></svg><span id="fwdText">+5초</span></button>
     <button class="side right" id="loopQuick" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2.5l3.5 3.5L17 9.5M3.5 11.5V10a4 4 0 0 1 4-4h13M7 21.5L3.5 18 7 14.5M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></svg>A-B 반복</button>
   </div>
 </main>
@@ -454,7 +486,7 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
   const S = {
     key: null, name: '', isSample: false, url: null, token: 0,
     peaks: null, peaksDone: false,
-    A: null, B: null, loop: false, marks: [], savedPos: 0, restore: null, picked: false,
+    A: null, B: null, loop: false, marks: [], savedPos: 0, restore: null, picked: false, step: 5,
     zoom: 'all', v0: 0, dragging: false,
     dirty: true, lastSave: 0, rate: 1
   };
@@ -542,6 +574,7 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
     $('songs').hidden = !on;
   }
   function showChanges(on) { $('changes').hidden = !on; $('version').setAttribute('aria-expanded', String(on)); }
+  function showSettings(on) { $('settings').hidden = !on; $('setBtn').setAttribute('aria-expanded', String(on)); }
   function showMenu(on) { $('openMenu').hidden = !on; $('openBtn').setAttribute('aria-expanded', String(on)); }
   function renderSongs() {
     if (!songs.length) $('songs').hidden = true;
@@ -1160,18 +1193,33 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
   $('openNew').onclick = () => { showMenu(false); $('file').click(); };
   $('openSongs').onclick = () => { showMenu(false); showSongs(true); };
   $('songsClose').onclick = () => showSongs(false);
+  $('setBtn').onclick = () => { showMenu(false); showSettings($('settings').hidden); };
+  $('setClose').onclick = () => showSettings(false);
   $('version').onclick = () => showChanges($('changes').hidden);
   $('changesClose').onclick = () => showChanges(false);
   document.addEventListener('pointerdown', (e) => {
     if (!$('openMenu').hidden && !$('openMenu').contains(e.target) && !$('openBtn').contains(e.target)) showMenu(false);
     if (!$('songs').hidden && !$('songs').contains(e.target)) showSongs(false);
+    if (!$('settings').hidden && !$('settings').contains(e.target) && !$('setBtn').contains(e.target)) showSettings(false);
     if (!$('changes').hidden && !$('changes').contains(e.target) && !$('version').contains(e.target)) showChanges(false);
   });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('settings').hidden) { showSettings(false); $('setBtn').focus(); } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('changes').hidden) { showChanges(false); $('version').focus(); } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !($('openMenu').hidden && $('songs').hidden)) { showMenu(false); showSongs(false); $('openBtn').focus(); } });
   $('play').onclick = togglePlay;
-  $('back').onclick = () => seek(audio.currentTime - 5);
-  $('fwd').onclick = () => seek(audio.currentTime + 5);
+  function setStep(n) {
+    S.step = clamp(Math.round(Number(n)) || 5, 1, 10);
+    $('step').value = S.step; $('stepVal').textContent = S.step + '초';
+    $('backText').textContent = '−' + S.step + '초'; $('fwdText').textContent = '+' + S.step + '초'; $('keyStep').textContent = S.step;
+    $('back').setAttribute('aria-label', S.step + '초 뒤로'); $('fwd').setAttribute('aria-label', S.step + '초 앞으로');
+    lsSet('lp:step', S.step);
+  }
+  $('step').oninput = (e) => setStep(e.target.value);
+  $('stepDown').onclick = () => setStep(Math.max(1, S.step - 1));
+  $('stepUp').onclick = () => setStep(S.step + 1);
+  setStep(lsGet('lp:step'));
+  $('back').onclick = () => seek(audio.currentTime - S.step);
+  $('fwd').onclick = () => seek(audio.currentTime + S.step);
   $('setA').onclick = () => { const w = hasRegion(); S.A = heard(); if (S.B != null && S.B <= S.A) S.B = null; regionChanged(w); };
   $('setB').onclick = () => {
     const w = hasRegion();
@@ -1218,8 +1266,8 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
     if (!keyForUs(e)) return;
     const k = e.key.toLowerCase();
     if (k === ' ') { e.preventDefault(); if (!e.repeat) togglePlay(); }
-    else if (k === 'arrowleft') { e.preventDefault(); seek(audio.currentTime - 5); }
-    else if (k === 'arrowright') { e.preventDefault(); seek(audio.currentTime + 5); }
+    else if (k === 'arrowleft') { e.preventDefault(); seek(audio.currentTime - S.step); }
+    else if (k === 'arrowright') { e.preventDefault(); seek(audio.currentTime + S.step); }
     else if (k === 'a') $('setA').click();
     else if (k === 'b') $('setB').click();
     else if (k === 'l') setLoop(!S.loop);
@@ -1233,7 +1281,7 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
   window.addEventListener('drop', (e) => { e.preventDefault(); dragDepth = 0; $('dropzone').hidden = true; openFiles(e.dataTransfer.files); });
 
   if ('mediaSession' in navigator) {
-    const h = { play: () => play(), pause: () => pause(), seekbackward: () => seek(audio.currentTime - 5), seekforward: () => seek(audio.currentTime + 5) };
+    const h = { play: () => play(), pause: () => pause(), seekbackward: () => seek(audio.currentTime - S.step), seekforward: () => seek(audio.currentTime + S.step) };
     for (const k in h) { try { navigator.mediaSession.setActionHandler(k, h[k]); } catch (e) {} }
   }
 
