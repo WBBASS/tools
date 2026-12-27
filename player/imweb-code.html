@@ -164,7 +164,15 @@
 .lp-switch input:checked + .lp-track::after { transform: translateX(20px); }
 .lp-switch input:focus-visible + .lp-track { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.lp-loopfoot { display: flex; justify-content: flex-end; }
+.lp-loopctl { flex: none; display: flex; align-items: center; }
+/* The line keeps the switch and the clear button apart */
+.lp-clearbtn { position: relative; margin-left: 29px; padding: 0 12px; font-size: 14px; color: var(--muted); }
+.lp-clearbtn::before { content: ""; position: absolute; left: -15px; top: 11px; width: 1px; height: 22px; background: var(--muted); opacity: .4; }
+.lp-clearbtn:disabled { opacity: .45; cursor: default; }
+@media (max-width: 380px) {
+  .lp-clearbtn { margin-left: 21px; padding: 0 9px; }
+  .lp-clearbtn::before { left: -11px; }
+}
 
 /* Speed */
 .lp-rateval { font-size: 34px; line-height: 1.1; }
@@ -308,7 +316,10 @@
   <section class="lp-card" id="lp-loopCard" aria-label="구간 반복">
     <div class="lp-card-head">
       <div class="lp-ttl"><span class="lp-tile"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2.5l3.5 3.5L17 9.5M3.5 11.5V10a4 4 0 0 1 4-4h13M7 21.5L3.5 18 7 14.5M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></svg></span><h2>구간 반복</h2></div>
-      <label class="lp-switch"><input type="checkbox" id="lp-loopOn"><span class="lp-track"></span><span id="lp-loopState">꺼짐</span></label>
+      <div class="lp-loopctl">
+        <label class="lp-switch"><input type="checkbox" id="lp-loopOn"><span class="lp-track"></span><span id="lp-loopState">꺼짐</span></label>
+        <button class="lp-btn lp-clearbtn" id="lp-clearAB" aria-label="구간 지우기" disabled>지우기</button>
+      </div>
     </div>
     <div class="lp-ab">
       <span class="lp-tag">A</span>
@@ -323,9 +334,6 @@
       <button class="lp-nudge" data-nudge="B" data-d="-0.5" aria-label="B 지점 0.5초 앞으로">−0.5</button>
       <button class="lp-nudge" data-nudge="B" data-d="0.5" aria-label="B 지점 0.5초 뒤로">+0.5</button>
       <button class="lp-setnow" id="lp-setB">지금 위치를 B로</button>
-    </div>
-    <div class="lp-loopfoot">
-      <button class="lp-linkbtn" id="lp-clearAB">구간 지우기</button>
     </div>
   </section>
 
@@ -729,6 +737,7 @@
     }
     $('loopOn').checked = S.loop; $('loopState').textContent = S.loop ? '켜짐' : '꺼짐';
     $('loopQuick').setAttribute('aria-pressed', String(S.loop));
+    $('clearAB').disabled = S.A == null && S.B == null;
   }
   function setLoop(on) {
     if (on && !hasRegion()) { toast('먼저 A와 B 지점을 정해 주세요'); on = false; }
