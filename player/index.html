@@ -216,13 +216,16 @@ button { cursor: pointer; }
 .switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .loopctl { flex: none; display: flex; align-items: center; }
-/* The line keeps the switch and the clear button apart */
-.clearbtn { position: relative; margin-left: 29px; padding: 0 12px; font-size: 14px; color: var(--muted); }
-.clearbtn::before { content: ""; position: absolute; left: -15px; top: 11px; width: 1px; height: 22px; background: var(--muted); opacity: .4; }
-.clearbtn:disabled { opacity: .45; cursor: default; }
+.loopctl { gap: 6px; }
+.clearbtn { width: 44px; padding: 0; margin-left: 4px; color: var(--muted); }
+.clearbtn:disabled, .addbtn:disabled { opacity: .45; cursor: default; }
+.addbtn { margin-left: auto; padding: 0 13px 0 10px; gap: 3px; }
+.ab + .marks { padding-top: 12px; border-top: 1px solid var(--hair); }
 @media (max-width: 380px) {
-  .clearbtn { margin-left: 21px; padding: 0 9px; }
-  .clearbtn::before { left: -11px; }
+  .loopctl { gap: 4px; }
+  .loopctl .addbtn, .row .addbtn { padding: 0 9px 0 5px; gap: 1px; }
+  .clearbtn { margin-left: 0; }
+  .row .lbl { display: none; }
 }
 
 /* Speed */
@@ -244,8 +247,6 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
 }
 .mtime[data-loop] { padding: 0 9px; background: color-mix(in srgb, var(--loop) 20%, transparent); color: var(--ink); }
 .mtime[data-loop][aria-pressed="true"] { background: var(--loop); color: var(--loop-ink); }
-.markbtns { display: flex; gap: 6px; }
-.markbtns button:disabled { opacity: .45; cursor: default; }
 .mlabel {
   width: 100%; min-width: 0; min-height: 44px; padding: 0 10px; border-radius: 12px;
   border: 0; background: var(--surface-2); font-size: 16px; text-overflow: ellipsis;
@@ -436,15 +437,18 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
         <button class="chip" data-zoom="60" aria-pressed="false">1분</button>
         <button class="chip" data-zoom="20" aria-pressed="false">20초</button>
       </div>
+      <button class="btn addbtn" id="addMark" aria-label="지금 위치 저장"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg>위치</button>
     </div>
+    <ul class="marks" id="markList"></ul>
   </section>
 
   <section class="card" id="loopCard" aria-label="구간 반복">
     <div class="card-head">
       <div class="ttl"><span class="tile"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2.5l3.5 3.5L17 9.5M3.5 11.5V10a4 4 0 0 1 4-4h13M7 21.5L3.5 18 7 14.5M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></svg></span><h2>구간 반복</h2></div>
       <div class="loopctl">
-        <label class="switch"><input type="checkbox" id="loopOn"><span class="track"></span><span id="loopState">꺼짐</span></label>
-        <button class="btn clearbtn" id="clearAB" aria-label="구간 지우기" disabled>지우기</button>
+        <label class="switch"><input type="checkbox" id="loopOn" aria-label="구간 반복"><span class="track"></span></label>
+        <button class="btn clearbtn" id="clearAB" aria-label="A, B 지우기" title="A, B 지우기" disabled><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10.3 10.8v5M13.7 10.8v5"/></svg></button>
+        <button class="btn addbtn" id="addLoop" aria-label="지금 A-B 구간 저장" disabled><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg>구간</button>
       </div>
     </div>
     <div class="ab">
@@ -461,6 +465,7 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
       <button class="nudge" data-nudge="B" data-d="0.5" aria-label="B 지점 0.5초 뒤로">+0.5</button>
       <button class="setnow" id="setB" aria-label="지금 위치를 B로">지금 위치<span class="wide">를 B로</span></button>
     </div>
+    <ul class="marks" id="loopList"></ul>
   </section>
 
   <section class="card" id="speedCard" aria-label="속도">
@@ -483,17 +488,6 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
     </div>
   </section>
 
-  <section class="card" aria-label="북마크">
-    <div class="card-head">
-      <div class="ttl"><span class="tile"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4h11v16L12 16l-5.5 4z"/></svg></span><h2>북마크</h2></div>
-      <div class="markbtns">
-        <button class="btn small" id="addMark" aria-label="지금 위치 저장"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg>위치</button>
-        <button class="btn small" id="addLoop" aria-label="지금 A-B 구간 저장"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg>구간</button>
-      </div>
-    </div>
-    <ul class="marks" id="markList"></ul>
-  </section>
-
   <footer class="foot">
     <p class="privacy">
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
@@ -502,13 +496,18 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
     <p>컴퓨터 단축키: Space 재생/정지 · ←/→ <span id="keyStep">5</span>초 이동 · 0 또는 Home 맨 처음으로 · ↑/↓ 소리 크기 · ,/. 속도 느리게/빠르게 · A·B 구간 지정 · L 반복 켜기/끄기</p>
     <div class="footend">
       <button class="linkbtn" id="loadSample">샘플 음원 다시 열기</button>
-      <button class="linkbtn" id="version" aria-label="버전 1.14, 바뀐 내용 보기" aria-expanded="false" aria-controls="changes">v1.14</button>
+      <button class="linkbtn" id="version" aria-label="버전 1.15, 바뀐 내용 보기" aria-expanded="false" aria-controls="changes">v1.15</button>
       <div class="openmenu songspop changes" id="changes" role="dialog" aria-label="바뀐 내용" hidden>
         <div class="card-head">
           <h2 class="songshead">바뀐 내용</h2>
           <button class="btn" id="changesClose">닫기</button>
         </div>
         <div class="changelist">
+          <h3>v1.15 <span>2026.12.27</span></h3>
+          <ul>
+            <li>북마크 상자를 없애고, 저장한 구간은 구간 반복 상자에, 저장한 위치는 파형 아래에 보여요</li>
+            <li>구간 지우기 버튼이 휴지통 아이콘으로 바뀌었어요</li>
+          </ul>
           <h3>v1.14 <span>2026.12.27</span></h3>
           <ul>
             <li>A-B 구간도 북마크로 저장하고, 누르면 바로 그 구간을 반복해요</li>
@@ -952,7 +951,7 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
     for (const [id, v] of [['aTime', S.A], ['bTime', S.B]]) {
       const el = $(id); el.textContent = v == null ? '—' : fmt(v, true); el.classList.toggle('empty', v == null);
     }
-    $('loopOn').checked = S.loop; $('loopState').textContent = S.loop ? '켜짐' : '꺼짐';
+    $('loopOn').checked = S.loop;
     $('loopQuick').setAttribute('aria-pressed', String(S.loop));
     $('clearAB').disabled = S.A == null && S.B == null;
     $('addLoop').disabled = !hasRegion();
@@ -1164,13 +1163,13 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
   const isLoop = (m) => m.e != null && Math.abs(m.t - S.A) < 0.05 && Math.abs(m.e - S.B) < 0.05;
   function markLoop() { // show which saved loop is the one repeating now
     S.marks.forEach((m, i) => {
-      const li = $('markList').children[i];
+      const li = $('loopList').children[i];
       if (li && m.e != null) li.firstChild.setAttribute('aria-pressed', String(S.loop && hasRegion() && isLoop(m)));
     });
   }
   function renderMarks() {
-    const ul = $('markList'); ul.textContent = '';
-    S.marks.sort((a, b) => (a.e == null) - (b.e == null) || a.t - b.t); // saved loops (with an end, e) first
+    $('markList').textContent = $('loopList').textContent = '';
+    S.marks.sort((a, b) => (a.e == null) - (b.e == null) || a.t - b.t); // saved loops (with an end, e) first: their place here is also their place in loopList
     S.marks.forEach((m, i) => {
       const li = document.createElement('li');
       const tb = document.createElement('button'); tb.className = 'mtime mono'; tb.textContent = fmt(m.t, true) + (m.e == null ? '' : '–' + fmt(m.e, true));
@@ -1181,7 +1180,7 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
       inp.oninput = () => { m.label = inp.value; saveFile(); };
       const del = document.createElement('button'); del.className = 'mdel'; del.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>'; del.setAttribute('aria-label', '북마크 삭제');
       del.onclick = () => { S.marks.splice(S.marks.indexOf(m), 1); saveFile(); renderMarks(); S.dirty = true; };
-      li.append(tb, inp, del); ul.append(li);
+      li.append(tb, inp, del); $(m.e == null ? 'markList' : 'loopList').append(li);
     });
     markLoop();
   }
