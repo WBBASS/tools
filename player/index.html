@@ -116,13 +116,13 @@ button { cursor: pointer; }
 /* Now playing */
 .now {
   display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 7px 16px;
-  border-radius: 16px; background: var(--grad); color: var(--accent-ink);
+  border-radius: 16px; background: var(--accent-soft); color: var(--accent);
 }
 .fname {
   flex: 1; min-width: 0; font-size: 16px; font-weight: 700; line-height: 1.25; letter-spacing: -.02em; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
-.nowart { flex: none; width: 72px; height: 32px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; opacity: .35; }
+.nowart { flex: none; width: 72px; height: 32px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; opacity: .3; }
 
 /* Open menu and songs */
 .openmenu {
@@ -502,13 +502,17 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
     <p>컴퓨터 단축키: Space 재생/정지 · ←/→ <span id="keyStep">5</span>초 이동 · 0 또는 Home 맨 처음으로 · ↑/↓ 소리 크기 · ,/. 속도 느리게/빠르게 · A·B 구간 지정 · L 반복 켜기/끄기</p>
     <div class="footend">
       <button class="linkbtn" id="loadSample">샘플 음원 다시 열기</button>
-      <button class="linkbtn" id="version" aria-label="버전 1.16, 바뀐 내용 보기" aria-expanded="false" aria-controls="changes">v1.16</button>
+      <button class="linkbtn" id="version" aria-label="버전 1.17, 바뀐 내용 보기" aria-expanded="false" aria-controls="changes">v1.17</button>
       <div class="openmenu songspop changes" id="changes" role="dialog" aria-label="바뀐 내용" hidden>
         <div class="card-head">
           <h2 class="songshead">바뀐 내용</h2>
           <button class="btn" id="changesClose">닫기</button>
         </div>
         <div class="changelist">
+          <h3>v1.17 <span>2026.12.27</span></h3>
+          <ul>
+            <li>곡 이름 띠의 색을 연하게 바꿨어요</li>
+          </ul>
           <h3>v1.16 <span>2026.12.27</span></h3>
           <ul>
             <li>곡 이름을 청록색 띠에 보여 주고, 용량과 안내 글을 없앴어요</li>
