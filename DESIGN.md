@@ -34,6 +34,7 @@
 ## 글꼴
 
 - Paperlogy 400 / 600 / 700. 대체 글꼴은 `"Apple SD Gothic Neo", "Malgun Gothic", sans-serif`.
+- 카드와 팝업 안에는 사용법을 설명하는 작은 회색 글을 넣지 않아요. 안내는 맨 아래에만 둬요.
 - 본문 15~16px, 보조 설명 13px, 카드 제목 18px 700, 핵심 숫자 34px 이상.
 - 시간, 속도, BPM 숫자는 `.mono`: 700, 자간 -.03em, `tabular-nums`, `font-kerning: none`(재생 중 폭이 흔들리지 않게).
 - 입력칸은 16px 이상으로 해요. 더 작으면 아이폰에서 누를 때 화면이 확대돼요.

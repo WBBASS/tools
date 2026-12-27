@@ -42,7 +42,7 @@ html = html[:i] + html[i:].replace('</main>', '').strip() + '\n</main>\n'
 
 js = re.sub(r"className = '([^']+)'", lambda m: "className = '" + ' '.join('lp-' + c for c in m.group(1).split()) + "'", js)
 js = js.replace("const $ = (id) => document.getElementById(id);", "const $ = (id) => document.getElementById('lp-' + id);")
-for a, b in [("'#zoomChips .chip'", "'#lp-zoomChips .lp-chip'"), ("'#gapChips .chip'", "'#lp-gapChips .lp-chip'"),
+for a, b in [("'#zoomChips .chip'", "'#lp-zoomChips .lp-chip'"),
              ("'#rateChips .chip'", "'#lp-rateChips .lp-chip'"),
              ("classList.toggle('empty'", "classList.toggle('lp-empty'"),
              ("inp.id = 'mark-' + i", "inp.id = 'lp-mark-' + i"),
