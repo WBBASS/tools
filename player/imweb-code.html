@@ -226,8 +226,16 @@
 .lp-foot { color: var(--muted); font-size: 13px; display: flex; flex-direction: column; gap: 6px; padding: 4px 2px 0; }
 .lp-foot p { margin: 0; }
 .lp-foot .lp-linkbtn { margin: 0; padding: 0; }
-.lp-footend { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.lp-ver { white-space: nowrap; }
+.lp-footend { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lp-foot .lp-footend > .lp-linkbtn { min-width: 44px; }
+#lp-version { text-align: right; }
+.lp-changes { top: auto; bottom: calc(100% + 4px); color: var(--ink); }
+.lp-changelist { max-height: min(320px, 50vh); overflow-y: auto; padding: 0 2px; font-size: 15px; }
+.lp-changelist h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--accent); }
+.lp-changelist h3 span { margin-left: 4px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.lp-changelist ul { margin: 4px 0 14px; padding-left: 18px; }
+.lp-changelist ul:last-child { margin-bottom: 0; }
+.lp-changelist li { margin: 3px 0; }
 .lp-privacy { display: flex; gap: 8px; align-items: flex-start; }
 .lp-privacy .lp-ico { width: 18px; height: 18px; }
 
@@ -269,7 +277,7 @@
       <span class="lp-apptile"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5v11M12 9v6M16 4v16M20 10v4"/></svg></span>
       <h1>레슨 플레이어</h1>
     </div>
-    <button class="lp-btn lp-btn-primary" id="lp-openBtn" aria-expanded="false" aria-controls="openMenu">
+    <button class="lp-btn lp-btn-primary" id="lp-openBtn" aria-expanded="false" aria-controls="lp-openMenu">
       <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5V4M7.5 8.5L12 4l4.5 4.5M4 15.5v2A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-2"/></svg>
       파일 열기
     </button>
@@ -373,7 +381,31 @@
       <span>파일은 이 기기 안에서만 열려요. 서버로 올라가지 않아요. 연 파일과 구간, 북마크는 이 기기 브라우저에만 저장돼요.</span>
     </p>
     <p>컴퓨터 단축키: Space 재생/정지 · ←/→ 5초 이동 · A·B 구간 지정 · L 반복 켜기/끄기</p>
-    <p class="lp-footend"><button class="lp-linkbtn" id="lp-loadSample">샘플 음원 다시 열기</button><span class="lp-ver" id="lp-version">v1.0 · 2026.12.27</span></p>
+    <div class="lp-footend">
+      <button class="lp-linkbtn" id="lp-loadSample">샘플 음원 다시 열기</button>
+      <button class="lp-linkbtn" id="lp-version" aria-label="버전 1.1, 바뀐 내용 보기" aria-expanded="false" aria-controls="lp-changes">v1.1</button>
+      <div class="lp-openmenu lp-songspop lp-changes" id="lp-changes" role="dialog" aria-label="바뀐 내용" hidden>
+        <div class="lp-card-head">
+          <h2 class="lp-songshead">바뀐 내용</h2>
+          <button class="lp-btn" id="lp-changesClose">닫기</button>
+        </div>
+        <div class="lp-changelist">
+          <h3>v1.1 <span>2026.12.27</span></h3>
+          <ul>
+            <li>버전 번호를 누르면 바뀐 내용이 보여요</li>
+          </ul>
+          <h3>v1.0 <span>2026.12.27</span></h3>
+          <ul>
+            <li>연습하던 곡을 목록에서 골라 바로 바꿀 수 있어요</li>
+            <li>마지막 위치와 A-B 구간이 자동으로 저장돼요</li>
+            <li>구간 반복을 켜고 재생하면 A부터 시작해요</li>
+            <li>느리게 재생할 때 소리가 더 깨끗해졌어요</li>
+            <li>파형이 곡 끝까지 제대로 보여요</li>
+            <li>스페이스바와 ←/→ 키가 어디를 누른 뒤에도 작동해요</li>
+          </ul>
+        </div>
+      </div>
+    </div>
   </footer>
 
   <div class="lp-transport" role="group" aria-label="재생 컨트롤">
@@ -485,6 +517,7 @@
     if (on) { saveFile(); renderSongs(); }
     $('songs').hidden = !on;
   }
+  function showChanges(on) { $('changes').hidden = !on; $('version').setAttribute('aria-expanded', String(on)); }
   function showMenu(on) { $('openMenu').hidden = !on; $('openBtn').setAttribute('aria-expanded', String(on)); }
   function renderSongs() {
     if (!songs.length) $('songs').hidden = true;
@@ -1103,10 +1136,14 @@
   $('openNew').onclick = () => { showMenu(false); $('file').click(); };
   $('openSongs').onclick = () => { showMenu(false); showSongs(true); };
   $('songsClose').onclick = () => showSongs(false);
+  $('version').onclick = () => showChanges($('changes').hidden);
+  $('changesClose').onclick = () => showChanges(false);
   document.addEventListener('pointerdown', (e) => {
     if (!$('openMenu').hidden && !$('openMenu').contains(e.target) && !$('openBtn').contains(e.target)) showMenu(false);
     if (!$('songs').hidden && !$('songs').contains(e.target)) showSongs(false);
+    if (!$('changes').hidden && !$('changes').contains(e.target) && !$('version').contains(e.target)) showChanges(false);
   });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('changes').hidden) { showChanges(false); $('version').focus(); } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !($('openMenu').hidden && $('songs').hidden)) { showMenu(false); showSongs(false); $('openBtn').focus(); } });
   $('play').onclick = togglePlay;
   $('back').onclick = () => seek(audio.currentTime - 5);

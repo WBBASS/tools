@@ -36,6 +36,7 @@ assert not re.search(r'(^|\n)\s*body\s*\{', css) and ':root' not in css, 'unscop
 def pc(m): return 'class="' + ' '.join('lp-' + c for c in m.group(1).split()) + '"'
 html = re.sub(r'class="([^"]*)"', pc, html)
 html = re.sub(r'\bid="([^"]+)"', r'id="lp-\1"', html)
+html = re.sub(r'\baria-controls="([^"]+)"', r'aria-controls="lp-\1"', html)
 html = html.replace('for="file"', 'for="lp-file"')
 i = html.index('</main>')
 html = html[:i] + html[i:].replace('</main>', '').strip() + '\n</main>\n'
