@@ -307,6 +307,18 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
 .changelist ul { margin: 4px 0 14px; padding-left: 18px; }
 .changelist ul:last-child { margin-bottom: 0; }
 .changelist li { margin: 3px 0; }
+.keysbtn { background: var(--accent-soft); color: var(--accent); border-radius: 999px; }
+.keylist { display: grid; gap: 14px 24px; max-height: min(420px, 58vh); overflow-y: auto; padding: 0 2px 4px; }
+.keylist > div { display: flex; flex-direction: column; gap: 14px; }
+.keygroup h3 { margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--accent); }
+.keyrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; font-size: 15px; font-weight: 600; }
+.keyrow + .keyrow { border-top: 1px solid var(--hair); }
+.caps { flex: none; display: flex; gap: 6px; }
+.cap {
+  display: grid; place-items: center; min-width: 32px; height: 30px; padding: 0 9px; border-radius: 8px;
+  background: var(--surface); border: 1px solid var(--line); border-bottom-width: 3px; font-size: 13px; font-weight: 700; line-height: 1;
+}
+@media (min-width: 600px) { .keylist { grid-template-columns: 1fr 1fr; } }
 .privacy { display: flex; gap: 8px; align-items: flex-start; }
 .privacy .ico { width: 18px; height: 18px; }
 
@@ -497,18 +509,51 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
   <footer class="foot">
     <p class="privacy">
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
-      <span>파일은 이 기기 안에서만 열려요. 서버로 올라가지 않아요. 연 파일과 구간, 북마크는 이 기기 브라우저에만 저장돼요.</span>
+      <span>파일은 서버로 전송되지 않고 이 기기에만 저장됩니다.</span>
     </p>
-    <p>컴퓨터 단축키: Space 재생/정지 · ←/→ <span id="keyStep">5</span>초 이동 · 0 또는 Home 맨 처음으로 · ↑/↓ 소리 크기 · ,/. 속도 느리게/빠르게 · A·B 구간 지정 · L 반복 켜기/끄기</p>
     <div class="footend">
+      <button class="btn keysbtn" id="keysBtn" aria-expanded="false" aria-controls="keys"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12.5" rx="3"/><path d="M6.5 10h.01M10.2 10h.01M13.8 10h.01M17.5 10h.01M8.5 14.5h7"/></svg>단축키</button>
       <button class="linkbtn" id="loadSample">샘플 음원 다시 열기</button>
-      <button class="linkbtn" id="version" aria-label="버전 1.17, 바뀐 내용 보기" aria-expanded="false" aria-controls="changes">v1.17</button>
+      <button class="linkbtn" id="version" aria-label="버전 1.18, 바뀐 내용 보기" aria-expanded="false" aria-controls="changes">v1.18</button>
+      <div class="openmenu songspop changes" id="keys" role="dialog" aria-label="단축키" hidden>
+        <div class="card-head">
+          <h2 class="songshead">단축키</h2>
+          <button class="btn" id="keysClose">닫기</button>
+        </div>
+        <div class="keylist">
+          <div>
+            <section class="keygroup">
+              <h3>재생</h3>
+              <div class="keyrow"><span>재생 / 정지</span><span class="caps"><span class="cap">Space</span></span></div>
+              <div class="keyrow"><span><span id="keyStep">5</span>초 뒤로 / 앞으로</span><span class="caps"><span class="cap">←</span><span class="cap">→</span></span></div>
+              <div class="keyrow"><span>맨 처음으로</span><span class="caps"><span class="cap">0</span><span class="cap">Home</span></span></div>
+            </section>
+          </div>
+          <div>
+            <section class="keygroup">
+              <h3>구간 반복</h3>
+              <div class="keyrow"><span>A / B 정하기</span><span class="caps"><span class="cap">A</span><span class="cap">B</span></span></div>
+              <div class="keyrow"><span>반복 켜기 / 끄기</span><span class="caps"><span class="cap">L</span></span></div>
+            </section>
+            <section class="keygroup">
+              <h3>소리와 속도</h3>
+              <div class="keyrow"><span>소리 크게 / 작게</span><span class="caps"><span class="cap">↑</span><span class="cap">↓</span></span></div>
+              <div class="keyrow"><span>속도 느리게 / 빠르게</span><span class="caps"><span class="cap">,</span><span class="cap">.</span></span></div>
+            </section>
+          </div>
+        </div>
+      </div>
       <div class="openmenu songspop changes" id="changes" role="dialog" aria-label="바뀐 내용" hidden>
         <div class="card-head">
           <h2 class="songshead">바뀐 내용</h2>
           <button class="btn" id="changesClose">닫기</button>
         </div>
         <div class="changelist">
+          <h3>v1.18 <span>2026.12.27</span></h3>
+          <ul>
+            <li>단축키를 버튼으로 모아, 누르면 팝업으로 보여요</li>
+            <li>파일 저장 안내 글을 짧게 줄였어요</li>
+          </ul>
           <h3>v1.17 <span>2026.12.27</span></h3>
           <ul>
             <li>곡 이름 띠의 색을 연하게 바꿨어요</li>
@@ -707,6 +752,7 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
     if (on) { saveFile(); renderSongs(); }
     $('songs').hidden = !on;
   }
+  function showKeys(on) { $('keys').hidden = !on; $('keysBtn').setAttribute('aria-expanded', String(on)); }
   function showChanges(on) { $('changes').hidden = !on; $('version').setAttribute('aria-expanded', String(on)); }
   function showSettings(on) { $('settings').hidden = !on; $('setBtn').setAttribute('aria-expanded', String(on)); }
   function showMenu(on) { $('openMenu').hidden = !on; $('openBtn').setAttribute('aria-expanded', String(on)); }
@@ -1390,6 +1436,8 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
   $('songsClose').onclick = () => showSongs(false);
   $('setBtn').onclick = () => { showMenu(false); showSettings($('settings').hidden); };
   $('setClose').onclick = () => showSettings(false);
+  $('keysBtn').onclick = () => showKeys($('keys').hidden);
+  $('keysClose').onclick = () => showKeys(false);
   $('version').onclick = () => showChanges($('changes').hidden);
   $('changesClose').onclick = () => showChanges(false);
   document.addEventListener('pointerdown', (e) => {
@@ -1397,8 +1445,10 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
     if (!$('songs').hidden && !$('songs').contains(e.target)) showSongs(false);
     if (!$('settings').hidden && !$('settings').contains(e.target) && !$('setBtn').contains(e.target)) showSettings(false);
     if (!$('changes').hidden && !$('changes').contains(e.target) && !$('version').contains(e.target)) showChanges(false);
+    if (!$('keys').hidden && !$('keys').contains(e.target) && !$('keysBtn').contains(e.target)) showKeys(false);
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('settings').hidden) { showSettings(false); $('setBtn').focus(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('keys').hidden) { showKeys(false); $('keysBtn').focus(); } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('changes').hidden) { showChanges(false); $('version').focus(); } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !($('openMenu').hidden && $('songs').hidden)) { showMenu(false); showSongs(false); $('openBtn').focus(); } });
   $('play').onclick = togglePlay;
