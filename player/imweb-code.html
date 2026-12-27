@@ -136,6 +136,15 @@
 .lp-clock #lp-cur { font-size: 40px; }
 .lp-clock .lp-total { color: var(--muted); font-size: 17px; font-weight: 600; }
 .lp-overview { width: 100%; height: 30px; display: block; border-radius: 10px; background: var(--surface-2); touch-action: pan-y; cursor: pointer; }
+.lp-waves { display: flex; gap: 4px; }
+.lp-wavecol { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+/* Volume: 44px wide to touch, partly over the card's own padding */
+.lp-vol { flex: none; width: 44px; margin-right: -12px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 9px; touch-action: none; cursor: ns-resize; -webkit-user-select: none; user-select: none; border-radius: 12px; }
+.lp-vol[hidden] { display: none; }
+.lp-vol .lp-ico { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.lp-voltrack { position: relative; flex: 1; width: 6px; border-radius: 3px; background: var(--surface-2); background: color-mix(in srgb, var(--muted) 35%, transparent); }
+.lp-volfill { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 3px; background: var(--accent); }
+.lp-volknob { position: absolute; left: 50%; width: 18px; height: 18px; margin: 0 0 -9px -9px; border-radius: 50%; background: var(--accent); }
 .lp-main-wrap { position: relative; }
 .lp-mainwave { width: 100%; height: 132px; display: block; border-radius: 10px; background: var(--surface-2); touch-action: pan-y; cursor: crosshair; }
 .lp-wstatus {
@@ -336,10 +345,18 @@
 
   <section class="lp-card" aria-label="파형">
     <div class="lp-clock lp-mono"><span id="lp-cur">0:00.0</span><span class="lp-total">/ <span id="lp-dur">0:00</span></span></div>
-    <canvas class="lp-overview" id="lp-overview" aria-label="전체 위치. 탭하면 그 위치로 이동해요"></canvas>
-    <div class="lp-main-wrap">
-      <canvas class="lp-mainwave" id="lp-main" aria-label="파형. 탭하면 이동, 옆으로 드래그하면 반복 구간 선택"></canvas>
-      <div class="lp-wstatus" id="lp-wstatus" hidden></div>
+    <div class="lp-waves">
+      <div class="lp-wavecol">
+        <canvas class="lp-overview" id="lp-overview" aria-label="전체 위치. 탭하면 그 위치로 이동해요"></canvas>
+        <div class="lp-main-wrap">
+          <canvas class="lp-mainwave" id="lp-main" aria-label="파형. 탭하면 이동, 옆으로 드래그하면 반복 구간 선택"></canvas>
+          <div class="lp-wstatus" id="lp-wstatus" hidden></div>
+        </div>
+      </div>
+      <div class="lp-vol" id="lp-vol" role="slider" tabindex="0" aria-label="소리 크기" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+        <div class="lp-voltrack" id="lp-volTrack"><i class="lp-volfill" id="lp-volFill"></i><i class="lp-volknob" id="lp-volKnob"></i></div>
+        <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z"/><path id="lp-volOn" d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.7a7.5 7.5 0 0 1 0 10.6"/><path id="lp-volOff" d="M15.5 9.8l4.5 4.5M20 9.8l-4.5 4.5"/></svg>
+      </div>
     </div>
     <div class="lp-row">
       <span class="lp-lbl">보기</span>
@@ -411,13 +428,17 @@
     <p>컴퓨터 단축키: Space 재생/정지 · ←/→ <span id="lp-keyStep">5</span>초 이동 · ,/. 속도 느리게/빠르게 · A·B 구간 지정 · L 반복 켜기/끄기</p>
     <div class="lp-footend">
       <button class="lp-linkbtn" id="lp-loadSample">샘플 음원 다시 열기</button>
-      <button class="lp-linkbtn" id="lp-version" aria-label="버전 1.4, 바뀐 내용 보기" aria-expanded="false" aria-controls="lp-changes">v1.4</button>
+      <button class="lp-linkbtn" id="lp-version" aria-label="버전 1.5, 바뀐 내용 보기" aria-expanded="false" aria-controls="lp-changes">v1.5</button>
       <div class="lp-openmenu lp-songspop lp-changes" id="lp-changes" role="dialog" aria-label="바뀐 내용" hidden>
         <div class="lp-card-head">
           <h2 class="lp-songshead">바뀐 내용</h2>
           <button class="lp-btn" id="lp-changesClose">닫기</button>
         </div>
         <div class="lp-changelist">
+          <h3>v1.5 <span>2026.12.27</span></h3>
+          <ul>
+            <li>파형 오른쪽 세로 바로 소리 크기를 조절할 수 있어요</li>
+          </ul>
           <h3>v1.4 <span>2026.12.27</span></h3>
           <ul>
             <li>쉼표(,)와 마침표(.) 키로 속도를 느리게, 빠르게 바꿀 수 있어요</li>
@@ -862,7 +883,7 @@
   async function hqEngine(ctx, make) {
     const node = await within(make(ctx, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }), 8000);
     const wet = ctx.createGain(); wet.gain.value = 0;
-    node.connect(wet).connect(ctx.destination);
+    node.connect(wet).connect(HQ.out);
     return { node, wet, block: 0 };
   }
   // A new block length empties an engine, so fill the spare one while the current one plays out what it still holds.
@@ -889,6 +910,42 @@
     if (at > now) to(HQ.spare.wet, 0.9, now);
     HQ.spare.wet.gain.setTargetAtTime(0, at, 0.012);
   }
+  // ---------- volume ----------
+  // iPhones ignore audio.volume, so there the sound goes through the slow-down graph and is turned down in it.
+  const VOL = { v: 1, fixed: false };
+  function applyVol() {
+    const g = VOL.v * VOL.v; // squared, so the slider feels even to the ear
+    // In the graph it is turned down at the very end, past the engine's delay, so it changes at once.
+    const graph = HQ.state === 'ready';
+    if (!VOL.fixed) audio.volume = graph ? 1 : g;
+    if (graph) HQ.out.gain.setTargetAtTime(g, HQ.ctx.currentTime, 0.015);
+    $('vol').hidden = VOL.fixed && HQ.state === 'off'; // nothing here can change the volume
+  }
+  function setVol(v) {
+    VOL.v = Math.round(clamp(v, 0, 1) * 100) / 100;
+    const pct = VOL.v * 100;
+    $('volFill').style.height = pct + '%'; $('volKnob').style.bottom = pct + '%';
+    $('volOn').style.display = pct ? '' : 'none'; $('volOff').style.display = pct ? 'none' : '';
+    $('vol').setAttribute('aria-valuenow', Math.round(pct));
+    applyVol(); lsSet('lp:vol', VOL.v);
+  }
+  (function volume() {
+    const c = $('vol'); let down = false;
+    const go = (ev) => { const r = $('volTrack').getBoundingClientRect(); setVol((r.bottom - ev.clientY) / r.height); };
+    c.addEventListener('pointerdown', (ev) => { down = true; try { c.setPointerCapture(ev.pointerId); } catch (e) {} go(ev); });
+    c.addEventListener('pointermove', (ev) => { if (down) go(ev); });
+    for (const t of ['pointerup', 'pointercancel']) c.addEventListener(t, () => { down = false; });
+    c.addEventListener('keydown', (e) => {
+      const d = e.key === 'ArrowUp' ? 0.05 : e.key === 'ArrowDown' ? -0.05 : 0;
+      if (d) { e.preventDefault(); setVol(VOL.v + d); }
+    });
+    const probe = new Audio(); probe.volume = 0.5;
+    const check = () => { VOL.fixed = probe.volume !== 0.5; applyVol(); };
+    const saved = lsGet('lp:vol');
+    VOL.fixed = probe.volume !== 0.5; setVol(saved == null ? 1 : Number(saved) || 0);
+    setTimeout(check, 200); // some phones only drop the value a moment later
+  })();
+
   const HQ_SRC = 'https://fastly.jsdelivr.net/npm/signalsmith-stretch@1.3.2/SignalsmithStretch.js';
   const HQ_HASH = 'sha384-OybCTCVNHtUz5nglC7YAwYE4kthCyJSsJLJ9L3AEHX67ZRZhYgA5aK142dNgs8cn';
   let hqScript = null;
@@ -914,8 +971,8 @@
     return false;
   }
   async function hqStart() {
-    if (HQ.state !== 'idle' || S.rate === 1) return;
-    if (!window.AudioContext || !window.AudioWorkletNode) { HQ.state = 'off'; return; }
+    if (HQ.state !== 'idle' || (S.rate === 1 && !(VOL.fixed && VOL.v < 1))) return;
+    if (!window.AudioContext || !window.AudioWorkletNode) { HQ.state = 'off'; applyVol(); return; }
     HQ.state = 'busy';
     let ctx = null, tone = null, url = null;
     try {
@@ -934,17 +991,18 @@
       await within(Promise.all([running, toned]), 4000);
       const [make, ok] = await within(Promise.all([hqLoad(), hqToneOk(ctx, tone, an)]), 15000);
       if (!ok) { HQ.tries = 9; throw new Error('tone'); }
+      HQ.out = ctx.createGain(); HQ.out.gain.value = VOL.v * VOL.v; HQ.out.connect(ctx.destination);
       const cur = await hqEngine(ctx, make), spare = await hqEngine(ctx, make);
       if (ctx.state !== 'running') throw new Error('stopped');
       const dry = ctx.createGain(), src = ctx.createMediaElementSource(audio);
       dry.gain.value = 1;
-      src.connect(dry).connect(ctx.destination);
+      src.connect(dry).connect(HQ.out);
       Object.assign(HQ, { state: 'ready', ctx, src, dry, cur, spare });
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
       ctx.addEventListener('statechange', hqWake);
-      applyRate();
+      applyRate(); applyVol();
     } catch (e) {
-      HQ.state = ++HQ.tries < 4 ? 'idle' : 'off';
+      HQ.state = ++HQ.tries < 4 ? 'idle' : 'off'; applyVol();
       if (ctx) ctx.close().catch(() => {});
     } finally {
       if (tone) { tone.pause(); tone.removeAttribute('src'); tone.load(); }
