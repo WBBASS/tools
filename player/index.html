@@ -490,13 +490,17 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
     <p>컴퓨터 단축키: Space 재생/정지 · ←/→ <span id="keyStep">5</span>초 이동 · ↑/↓ 소리 크기 · ,/. 속도 느리게/빠르게 · A·B 구간 지정 · L 반복 켜기/끄기</p>
     <div class="footend">
       <button class="linkbtn" id="loadSample">샘플 음원 다시 열기</button>
-      <button class="linkbtn" id="version" aria-label="버전 1.8, 바뀐 내용 보기" aria-expanded="false" aria-controls="changes">v1.8</button>
+      <button class="linkbtn" id="version" aria-label="버전 1.9, 바뀐 내용 보기" aria-expanded="false" aria-controls="changes">v1.9</button>
       <div class="openmenu songspop changes" id="changes" role="dialog" aria-label="바뀐 내용" hidden>
         <div class="card-head">
           <h2 class="songshead">바뀐 내용</h2>
           <button class="btn" id="changesClose">닫기</button>
         </div>
         <div class="changelist">
+          <h3>v1.9 <span>2026.12.27</span></h3>
+          <ul>
+            <li>속도와 소리 크기를 곡마다 따로 기억해요</li>
+          </ul>
           <h3>v1.8 <span>2026.12.27</span></h3>
           <ul>
             <li>휴대폰에서 앞뒤 이동 버튼이 커져서 누르기 쉬워요</li>
@@ -668,7 +672,9 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
       const b = document.createElement('button'); b.className = 'song'; if (now) b.setAttribute('aria-current', 'true');
       const n = document.createElement('span'); n.className = 'songname'; n.textContent = it.name.replace(/\.[a-z0-9]{2,4}$/i, '');
       const m = document.createElement('span'); m.className = 'songmeta';
-      m.textContent = [now ? '지금 연 곡' : '', saved.pos > 5 ? fmt(saved.pos) + '까지 들음' : '', (saved.marks || []).length ? '북마크 ' + saved.marks.length : ''].filter(Boolean).join(' · ') || sizeText(it.size);
+      m.textContent = [now ? '지금 연 곡' : '', saved.pos > 5 ? fmt(saved.pos) + '까지 들음' : '',
+        saved.rate ? '속도 ' + saved.rate.toFixed(2) + 'x' : '', saved.muted ? '음소거' : saved.vol != null ? '소리 ' + Math.round(saved.vol * 100) + '%' : '',
+        (saved.marks || []).length ? '북마크 ' + saved.marks.length : ''].filter(Boolean).join(' · ') || sizeText(it.size);
       b.append(n, m);
       b.onclick = () => { showSongs(false); if (it.key !== S.key) songOpen(it.key); };
       const del = document.createElement('button'); del.className = 'mdel'; del.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
@@ -682,7 +688,7 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
     if (!S.key) return;
     // Until the new file is ready and back where it was, its position is still the one from last time.
     const pos = S.ready && S.restore == null ? audio.currentTime : S.savedPos;
-    lsSet('lp:file:' + S.key, { A: S.A, B: S.B, loop: S.loop, marks: S.marks, pos });
+    lsSet('lp:file:' + S.key, { A: S.A, B: S.B, loop: S.loop, marks: S.marks, pos, rate: S.rate, vol: VOL.v, muted: VOL.muted });
   }
 
   // ---------- waveform peaks ----------
@@ -931,7 +937,7 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
     S.rate = r;
     $('rate').value = r; $('rateVal').textContent = r.toFixed(2) + 'x'; $('rateBadge').textContent = r.toFixed(2) + 'x';
     for (const b of document.querySelectorAll('#rateChips .chip')) b.setAttribute('aria-pressed', String(Math.abs(Number(b.dataset.rate) - r) < 0.001));
-    lsSet('lp:rate', r);
+    saveFile();
     // While the good engine is playing, space changes out so its pitch correction keeps up with a dragged slider.
     clearTimeout(rateTimer);
     const wait = HQ.state === 'ready' && !audio.paused ? rateAt + HQ.lag * 1000 + 60 - performance.now() : 0;
@@ -1009,7 +1015,7 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
     $('volCol').toggleAttribute('data-muted', silent);
     $('vol').setAttribute('aria-valuenow', Math.round(pct));
     $('mute').setAttribute('aria-pressed', String(silent)); $('mute').setAttribute('aria-label', silent ? '음소거 풀기' : '음소거');
-    applyVol(); lsSet('lp:vol', VOL.v); lsSet('lp:muted', muted);
+    applyVol(); lsSet('lp:vol', VOL.v); lsSet('lp:muted', muted); saveFile();
   }
   function keepVol() { if (VOL.v > 0) { VOL.last = Math.max(VOL.v, 0.3); lsSet('lp:volLast', VOL.last); } }
   // Changing the volume also unmutes.
@@ -1146,10 +1152,13 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
     S.url = URL.createObjectURL(blob);
     S.name = name; S.isSample = !!opts.sample;
     S.key = opts.sample ? 'sample' : songKey(name, blob.size);
-    const saved = lsGet('lp:file:' + S.key) || opts.defaults || {};
+    const known = lsGet('lp:file:' + S.key), saved = known || opts.defaults || {};
     S.A = saved.A ?? null; S.B = saved.B ?? null; S.loop = !!saved.loop;
     S.marks = Array.isArray(saved.marks) ? saved.marks.filter(m => isFinite(m.t)) : [];
     S.savedPos = saved.pos || 0; S.restore = null; S.picked = false;
+    // Each song keeps its own speed and volume. One from before that was so has the last shared speed; a new one starts at 1x.
+    setRate(saved.rate || (known ? lsGet('lp:rate') : 1) || 1);
+    if (saved.vol != null) setVol(saved.vol, !!saved.muted); else setVol(VOL.v || VOL.last); // muting stays with its own song
     S.peaks = null; S.peaksDone = false; S.v0 = 0;
     setZoom('all');
     $('fname').textContent = opts.sample ? '샘플 연습곡 (예시)' : name;
@@ -1166,11 +1175,11 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
   }
   audio.addEventListener('loadedmetadata', () => {
     S.ready = true;
-    setRate(lsGet('lp:rate') || 1);
     normalizeAB(); renderAB();
     // Carry on from last time: the start of the loop, or else where playback was. A finished file starts over.
     const p = S.loop && hasRegion() ? S.A : S.savedPos < D() - 3 ? S.savedPos : 0;
     if (p > 0) { S.restore = p; audio.currentTime = p; ensureVisible(p, true); }
+    setRate(S.rate); // after the lines above: it saves, and must not save the position as 0
     S.dirty = true;
   });
   audio.addEventListener('error', () => { if (audio.src) toast('이 파일은 재생할 수 없어요. mp3, m4a, wav 파일을 열어 주세요.'); });
