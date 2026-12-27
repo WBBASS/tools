@@ -247,6 +247,8 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
 .foot { color: var(--muted); font-size: 13px; display: flex; flex-direction: column; gap: 6px; padding: 4px 2px 0; }
 .foot p { margin: 0; }
 .foot .linkbtn { margin: 0; padding: 0; }
+.footend { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ver { white-space: nowrap; }
 .privacy { display: flex; gap: 8px; align-items: flex-start; }
 .privacy .ico { width: 18px; height: 18px; }
 
@@ -393,7 +395,7 @@ input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--
       <span>파일은 이 기기 안에서만 열려요. 서버로 올라가지 않아요. 연 파일과 구간, 북마크는 이 기기 브라우저에만 저장돼요.</span>
     </p>
     <p>컴퓨터 단축키: Space 재생/정지 · ←/→ 5초 이동 · A·B 구간 지정 · L 반복 켜기/끄기</p>
-    <p><button class="linkbtn" id="loadSample">샘플 음원 다시 열기</button></p>
+    <p class="footend"><button class="linkbtn" id="loadSample">샘플 음원 다시 열기</button><span class="ver" id="version">v1.0 · 2026.12.27</span></p>
   </footer>
 
   <div class="transport" role="group" aria-label="재생 컨트롤">
